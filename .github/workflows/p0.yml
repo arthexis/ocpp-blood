@@ -36,15 +36,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           path: |
-            replay
             results.json
             simulation.json
             simulation.json.run/**
             versions.txt
             SHA256SUMS
-            ocpp-codec
-            ocpp-server
-            ocpp-shadow
             differential.json
             OCPP-LICENSE
             !ocpp-*
