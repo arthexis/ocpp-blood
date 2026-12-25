@@ -30,4 +30,24 @@ cmp "$work/a/replay" "$work/b/replay"
 readelf -h "$work/a/replay" | grep -F "$machine"
 cp "$work/a/replay" replay
 PYTHONPATH="$work/ref/src" python3 bench.py ./replay
-sha256sum replay results.json versions.txt > SHA256SUMS
+
+# Keep the schema generator and Python oracle isolated from the P0 baseline.
+python3 -m venv "$work/venv"
+py="$work/venv/bin/python"
+"$py" -m pip install --disable-pip-version-check --only-binary=:all: \
+  --no-deps --require-hashes -r requirements.txt
+"$py" -m pip check
+for pass in a b; do
+  dir="$work/$pass/codec"
+  mkdir "$dir"
+  cp codec/{main,package}.blood "$dir/"
+  "$py" generate.py > "$dir/table.blood"
+  (cd "$dir" && HOME="$PWD" blood build --release -o "$PWD/ocpp-codec")
+done
+cmp "$work/a/codec/table.blood" "$work/b/codec/table.blood"
+cmp "$work/a/codec/ocpp-codec" "$work/b/codec/ocpp-codec"
+cp "$work/a/codec/ocpp-codec" .
+readelf -h ocpp-codec | grep -F "$machine"
+PYTHONPATH="$work/ref/src" "$py" differential.py ./ocpp-codec
+cmp expected.json differential.json
+sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE > SHA256SUMS

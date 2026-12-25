@@ -1,0 +1,5 @@
+Package {
+    name: "codec"
+    version: "0.1.0"
+    entry: "codec.main"
+}
