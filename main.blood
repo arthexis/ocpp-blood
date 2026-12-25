@@ -1,0 +1,15 @@
+namespace replay
+
+// P0 measures generic JSON round trips. Protocol validation belongs to P1.
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let input = std.bytes.Bytes.new()
+    while std.sys.Stdio.read_in(mut input)? > 0 {}
+    let lines = input.to_str()?.lines()
+    let output = std.bytes.Bytes.new()
+    for line in lines {
+        let frame = std.json.Value.parse(line)?
+        output.push_str(frame.encode())
+        output.push_byte(10)
+    }
+    std.sys.Stdio.write_out(output.view_of())?
+}
