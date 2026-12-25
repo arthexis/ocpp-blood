@@ -9,3 +9,4 @@ cp "$2" "$dir/table.blood"
 flags=(-std=c++20 -O1 -pthread -Wall -Wextra)
 g++ "${flags[@]}" -I"$dir" -c server/websocket.cpp -o "$dir/websocket.o"
 g++ "${flags[@]}" "$dir/websocket.o" server/ledger.cpp server/rfid.cpp "$dir/server.a" -ldl -lsqlite3 -o "$dir/ocpp-server"
+g++ "${flags[@]}" -DOCPP_SHADOW -I"$dir" server/ledger.cpp server/rfid.cpp "$dir/server.a" -ldl -lsqlite3 -o "$dir/ocpp-shadow"
