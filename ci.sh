@@ -81,3 +81,11 @@ if [[ $arch == arm64 ]]; then
   PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow-bookworm
   sha256sum ocpp-shadow-bookworm bookworm.txt >> SHA256SUMS
 fi
+publisher=dd099a8af58cb9998480a025d821d12de54be47c
+mkdir "$work/classic"
+curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-csms/tar.gz/$publisher" -o "$work/classic.tgz"
+tar xzf "$work/classic.tgz" -C "$work/classic" --strip-components=1
+shadow=./ocpp-shadow
+if [[ $arch == arm64 ]]; then shadow=./ocpp-shadow-bookworm; fi
+PYTHONPATH="$work/classic/src" "$py" paired_test.py "$shadow"
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then bash shadow/isolation.sh "$shadow"; fi
