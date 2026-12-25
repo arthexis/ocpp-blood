@@ -83,7 +83,7 @@ static bool negotiate(const http::request<http::empty_body> &req) {
     return false;
 }
 
-// A single event loop serializes writes. Only the optional stdin controller
+// A single event loop serializes writes. Only the optional local controller
 // can submit operator commands, and only to a booted connection number.
 struct Peer : std::enable_shared_from_this<Peer> {
     Stream stream;
@@ -139,9 +139,10 @@ struct Peer : std::enable_shared_from_this<Peer> {
                 p->shutdown();
         });
     }
-    void command(const string &action, const string &payload) {
+    string command(const string &action, const string &payload) {
         auto refuse = [&](const char *reason) {
             std::cout << label << "refused " << reason << std::endl;
+            return string("refused ") + reason;
         };
         if (!ready || closed)
             return refuse("not_ready");
@@ -164,6 +165,7 @@ struct Peer : std::enable_shared_from_this<Peer> {
         send(std::move(raw));
         expire();
         std::cout << label << "sent " << id << " " << action << std::endl;
+        return "sent " + id;
     }
     void observe(const string &event) {
         if (event == "boot") {
@@ -194,6 +196,20 @@ struct Peer : std::enable_shared_from_this<Peer> {
 
 static std::map<string, std::weak_ptr<Peer>> peers;
 
+static string submit(const string &line) {
+    auto first = line.find(' ');
+    auto last = line.find(' ', first == string::npos ? 0 : first + 1);
+    auto it = peers.find(line.substr(0, first));
+    auto p = it == peers.end() ? nullptr : it->second.lock();
+    if (!p || first == string::npos || last == string::npos) {
+        std::cout << "control refused target" << std::endl;
+        return "refused target";
+    }
+    return p->command(line.substr(first + 1, last - first - 1), line.substr(last + 1));
+}
+
+#include "control.inc"
+
 static awaitable<void> control(net::io_context &io) {
     net::posix::stream_descriptor input(io, ::dup(STDIN_FILENO));
     net::streambuf buffer(65536);
@@ -207,15 +223,7 @@ static awaitable<void> control(net::io_context &io) {
         string line;
         std::istream in(&buffer);
         std::getline(in, line);
-        auto first = line.find(' ');
-        auto last = line.find(' ', first == string::npos ? 0 : first + 1);
-        auto it = peers.find(line.substr(0, first));
-        auto p = it == peers.end() ? nullptr : it->second.lock();
-        if (!p || first == string::npos || last == string::npos) {
-            std::cout << "control refused target" << std::endl;
-            continue;
-        }
-        p->command(line.substr(first + 1, last - first - 1), line.substr(last + 1));
+        submit(line);
     }
 }
 
@@ -313,13 +321,25 @@ static awaitable<void> listen(tcp::acceptor &acceptor, bool probe) {
 
 int main(int argc, char **argv) {
     bool probe = false;
-    string db, policy;
+    string db, policy, endpoint;
+    if (argc == 5 && string(argv[1]) == "--export") {
+        try {
+            std::cout << export_page(argv[2], argv[3], argv[4]) << std::endl;
+            return std::cout ? 0 : 1;
+        } catch (const std::exception &) {
+            std::cerr << "Invalid export request or ledger" << std::endl;
+            return 1;
+        }
+    }
     bool commands = false;
     for (int i = 1; i < argc; ++i) {
         if (string(argv[i]) == "--probe" && !probe)
             probe = true;
         else if (string(argv[i]) == "--control" && !commands)
             commands = true;
+        else if (string(argv[i]) == "--socket" && endpoint.empty() && i + 1 < argc &&
+                 argv[i + 1][0] == '/')
+            endpoint = argv[++i];
         else if (string(argv[i]) == "--rfid" && policy.empty() && i + 1 < argc &&
                  argv[i + 1][0] == '/')
             policy = argv[++i];
@@ -328,7 +348,7 @@ int main(int argc, char **argv) {
         else
             return 2;
     }
-    if (commands && probe)
+    if (commands + probe + !endpoint.empty() > 1)
         return 2;
     const bool explicit_path = !policy.empty();
     if (!explicit_path && !db.empty())
@@ -346,6 +366,18 @@ int main(int argc, char **argv) {
         }
     }
     net::io_context io(1);
+    Local::acceptor local(io);
+    if (!endpoint.empty()) {
+        try {
+            bind_control(local, endpoint);
+        } catch (const std::exception &) {
+            std::cerr << "Cannot bind private control socket" << std::endl;
+            return 1;
+        }
+        net::co_spawn(io, local_control(local), [](std::exception_ptr e) {
+            if (e) std::rethrow_exception(e);
+        });
+    }
     tcp::acceptor acceptor(io, {net::ip::address_v4::loopback(), 0});
     std::cout << "port " << acceptor.local_endpoint().port() << std::endl;
     net::co_spawn(io, listen(acceptor, probe), [](std::exception_ptr e) {
