@@ -1,0 +1,34 @@
+[Unit]
+Description=One bounded OCPP Blood shadow comparison window
+
+[Service]
+Type=exec
+User=ocpp-shadow
+Group=ocpp-shadow-feed
+ExecStart=/opt/ocpp-blood-shadow/ocpp-shadow --live
+RuntimeDirectory=ocpp-blood-shadow
+RuntimeDirectoryMode=0710
+UMask=0077
+CPUQuota=5%
+CPUWeight=1
+MemoryHigh=16M
+MemoryMax=32M
+MemorySwapMax=0
+TasksMax=8
+Nice=19
+IOSchedulingClass=idle
+RuntimeMaxSec=15min
+Restart=no
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+SystemCallFilter=~@network-io

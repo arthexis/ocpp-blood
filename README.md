@@ -303,3 +303,70 @@ one scheduler tick and write counters include filesystem effects.
 Python records additional evidence. These measurements describe the
 tested paths on shared CI runners. They cannot establish equivalent
 service cost, fleet capacity, field reliability or idle CPU targets.
+
+## P6.1 · Side-by-side shadow windows
+
+Classic remains the sole WebSocket endpoint, evidence writer and command
+authority. A separate `ocpp-shadow` executable runs the Blood handlers
+with a fresh in-memory SQLite ledger. It never opens the classic database,
+a WebSocket or a control listener. Only aggregate counters go to stdout.
+No installed CSMS, node, service or registry setting changes in this PR.
+
+### Offline replay
+
+Feed newline-delimited JSON arrays of sequence number (starting at one),
+station, inbound CALL and classic response. For example:
+
+```sh
+echo '[1,"SIM",[2,"h","Heartbeat",{}],[3,"h",{"currentTime":"2026-12-25T12:00:00Z"}]]' | ./ocpp-shadow
+```
+
+Exit 0 means all supplied pairs matched. Exit 1 signals divergence,
+unsupported actions or missing transaction context. Exit 2 invalidates
+the window (including malformed input, sequence gaps and resource bounds).
+Use synthetic fixtures. Captures may contain credentials and personal
+information. Never commit or log raw frames. Offline `--rfid /absolute/path`
+can use an isolated policy copy. Without one the shadow is permissive.
+A match against permissive policy cannot establish RFID equivalence.
+
+Compare JSON fields independently of key order. Normalize valid response
+clocks on boot and heartbeat and map accepted transaction IDs per charger.
+Start with a complete transaction. Missing starts are counted as unmapped.
+Meter checks verify the stop register in the shadow projection. This does
+not compare Reports calculations or prove a charger executed a command.
+
+### Optional live adapter (uninstalled)
+
+`shadow/tap.py` is a single-writer adapter. The integration example in
+`shadow_test.py` wraps a classic connection and routes inbound calls through
+Mirror. Actual replies go to the charger before copying. The mirror is
+best effort and uses nonblocking atomic pipe writes of at most 4096 bytes.
+A failed write or oversized frame invalidates the window. The host must
+continue normally if Feed.open_live fails, call finish once at the end
+and check both producer counters and consumer exit. Only successful
+paired traffic is observed. No inference about unobserved traffic.
+`--pipe` requires a final END record with the exact producer count.
+Offline stdin accepts EOF. Both paths cap windows at 4096 pairs and 2 MiB.
+
+`shadow/ocpp-blood-shadow.service` is a manual, one-shot Linux service
+template with no enable target or restart. It expects an unprivileged
+ocpp-shadow account and a dedicated ocpp-shadow-feed group shared with
+the approved writer. The service creates a private one-writer FIFO and
+unlinks the name on connection. It needs no production database access.
+A 15-minute timeout, 5% CPU quota, 16 MiB memory high watermark, 32 MiB
+hard cap, no swap and low scheduling priority bound the consumer. Live
+mode currently uses permissive RFID. The limits do not cover classic-side
+copy overhead. The unit and adapter are not installed by install.sh.
+
+Before considering a production host, validate these controls on staging,
+measure baseline and paired CPU, memory pressure, charger latency,
+storage writes, missed traffic and Reports lag, and verify that disabling
+the tap and stopping the shadow leaves classic unaffected. Stop on lost
+evidence, pressure, lag, new errors or latency regression. Production
+requires separate approval. Shadow windows do not count as the P6 soak.
+
+CI also runs 4096 heartbeats and a separate 4096-pair start/meter/stop
+window. For the latter it checks the process RSS high-water mark from
+Linux /proc/self/status against 32 MiB. CPU time includes initialization.
+The independent publisher microbenchmark drains the pipe between writes.
+Neither test applies the systemd cgroup or measures production latency.

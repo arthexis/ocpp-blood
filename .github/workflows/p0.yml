@@ -42,5 +42,6 @@ jobs:
             SHA256SUMS
             ocpp-codec
             ocpp-server
+            ocpp-shadow
             differential.json
             OCPP-LICENSE

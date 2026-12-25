@@ -57,6 +57,9 @@ for pass in a b; do
   bash server/build.sh "$work/$pass/server" "$work/$pass/codec/table.blood"
 done
 cmp "$work/a/server/ocpp-server" "$work/b/server/ocpp-server"
+cmp "$work/a/server/ocpp-shadow" "$work/b/server/ocpp-shadow"
+cp "$work/a/server/ocpp-shadow" .
+readelf -h ocpp-shadow | grep -F "$machine"
 cp "$work/a/server/ocpp-server" .
 readelf -h ocpp-server | grep -F "$machine"
 PYTHONPATH="$work/ref/src" "$py" server_test.py ./ocpp-server
@@ -71,4 +74,5 @@ curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-reports/tar.gz/$
 tar xzf "$work/reports.tar.gz" -C "$work/reports" --strip-components=1
 PYTHONPATH="$work/ref/src:$work/reports/src" "$py" integration_test.py ./ocpp-server
 PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
-sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server simulation.json > SHA256SUMS
+PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow
+sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server ocpp-shadow simulation.json > SHA256SUMS

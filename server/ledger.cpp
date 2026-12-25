@@ -228,3 +228,7 @@ std::string export_page(const string& path, const string& after, const string& l
     query.bind(2, count);
     return query.scalar();
 }
+
+#ifdef OCPP_SHADOW
+#include "../shadow/replay.inc"
+#endif
