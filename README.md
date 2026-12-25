@@ -2,16 +2,16 @@
 
 Experimental OCPP 1.6J research for [epic #1](https://github.com/arthexis/ocpp-blood/issues/1).
 P0 is an offline JSON replay program and a separate Python evidence benchmark.
-It opens no listeners and has no deployment path.
+P2 adds a separate loopback-only test server. There is no deployment path.
 
 ## Reproduce
 
 On Linux x86-64 or ARM64 with Bash, curl, GNU tar/coreutils, Clang 18,
-binutils and CPython 3.12 with venv, run `bash ci.sh` from this directory.
+G++ with C++20 support, Boost 1.83 headers, binutils and CPython 3.12 with venv, run `bash ci.sh` from this directory.
 The script downloads checksum-pinned Blood 0.0.22 and ocpp-csms source,
 builds twice in independent directories, requires identical ELF bytes and
 checks the native architecture. The two hosted Ubuntu 24.04 jobs record
-toolchain versions and upload both binaries, OCPP-LICENSE, differential.json, results.json, versions.txt and
+toolchain versions and upload all three binaries, OCPP-LICENSE, differential.json, results.json, versions.txt and
 SHA256SUMS for seven days. Verify with `sha256sum -c SHA256SUMS`.
 Hosted runner updates can change the linker, libc and Python. The equality
 check covers repeat builds on the same runner. Timing is never a CI gate.
@@ -73,3 +73,48 @@ ordered input/output digest, counts and the five explicitly stricter decisions:
 missing CALLERROR details, non-string or overlong IDs, duplicate schema fields
 and unknown error codes. Review the individual cases before changing that file.
 These fixtures exercise every schema, without claiming exhaustive conformance.
+
+## P2 · Native loopback session lab
+
+After `bash ci.sh`, run `./ocpp-server`. The first stdout line reports the
+ephemeral port. Connect a test client to `ws://127.0.0.1:PORT/LAB` offering
+the exact `ocpp1.6` subprotocol. Use a single 1–100 character station ID
+(ASCII letters, digits, hyphen, underscore or dot). The native executable
+has no Python runtime dependency. It has no authentication, TLS listener,
+durable storage or remote bind option. Keep stdout drained during tests.
+
+The C++20 adapter uses Boost.Beast for the HTTP upgrade, WebSocket accept
+key, masking, continuation frames, UTF-8 checks, ping/pong and close.
+This avoids using Blood's pre-alpha cryptography for the handshake. TLS
+termination remains external and out of scope for this local lab. The adapter
+admits up to eight simultaneous connections, limits headers to 8 KiB and
+reassembled text to 256 KiB, and sets a five-second upgrade deadline and
+30-second receive idle timeout. Binary data closes with 1003.
+
+The statically linked Blood module shares the P1 validator. It returns
+BootNotification (Accepted, 60 seconds and UTC), Heartbeat (UTC), and
+StatusNotification (empty acknowledgement). Status observations appear on
+stdout with the connection number, station, connector, status and error code.
+They are ephemeral. Acknowledgement does not prove physical execution.
+Unknown actions receive NotSupported and unimplemented valid requests
+receive NotImplemented. Malformed calls with a usable ID receive a bounded
+error. Uncorrelatable input produces a local diagnostic. Invalid payloads
+use FormationViolation. Python can report more specific error subtypes.
+
+### Exercise correlation
+
+By default the server only answers inbound messages. With `--probe`, the
+first accepted boot on each connection triggers two read-only requests,
+GetConfiguration and GetLocalListVersion. This deliberately creates two
+outstanding IDs to exercise reversed replies in the lab. Pending IDs are
+connection-scoped and independent of inbound CALL IDs. Blood checks each
+CALLRESULT against its original action and checks CALLERROR shape before
+the adapter consumes an entry. Invalid replies leave the request pending.
+The pair expires after three seconds. Duplicate, late and foreign replies
+produce no wire response. Disconnect discards the connection's state.
+
+`server_test.py` drives both modes over real loopback sockets and compares
+the three successful handlers with pinned Python session replies, allowing
+for the live UTC clock. CI rebuilds the server twice per architecture and
+checks byte equality before running these tests. This phase does not test
+field hardware, load capacity, production safety or transaction durability.

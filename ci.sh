@@ -40,7 +40,7 @@ py="$work/venv/bin/python"
 for pass in a b; do
   dir="$work/$pass/codec"
   mkdir "$dir"
-  cp codec/{main,package}.blood "$dir/"
+  cp codec/{main,package,protocol}.blood "$dir/"
   "$py" generate.py > "$dir/table.blood"
   (cd "$dir" && HOME="$PWD" blood build --release -o "$PWD/ocpp-codec")
 done
@@ -50,4 +50,14 @@ cp "$work/a/codec/ocpp-codec" .
 readelf -h ocpp-codec | grep -F "$machine"
 PYTHONPATH="$work/ref/src" "$py" differential.py ./ocpp-codec
 cmp expected.json differential.json
-sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE > SHA256SUMS
+
+# P2 links the same protocol validator to the loopback transport.
+g++ --version >> versions.txt
+for pass in a b; do
+  bash server/build.sh "$work/$pass/server" "$work/$pass/codec/table.blood"
+done
+cmp "$work/a/server/ocpp-server" "$work/b/server/ocpp-server"
+cp "$work/a/server/ocpp-server" .
+readelf -h ocpp-server | grep -F "$machine"
+PYTHONPATH="$work/ref/src" "$py" server_test.py ./ocpp-server
+sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server > SHA256SUMS
