@@ -21,7 +21,25 @@ fn reject(id: str, code: str) -> str {
     result
 }
 
-fn dispatch(frame: std.json.Value, now: str, pending: std.json.Value) -> str fails { NotFound, std.json.Bad } {
+extern service Ledger {
+    fn commit(station: [u8], connection: u64, raw: [u8], normalized: [u8], retry: [u8]) -> i64 = "ocpp_commit";
+}
+
+// StartTransaction is a flat, closed schema. Encode its five fields in
+// fixed order, excluding the CALL ID and preserving absent reservationId.
+fn start_identity(payload: std.json.Value) -> str fails { NotFound } {
+    let key = "["
+    for name in ["connectorId", "idTag", "meterStart", "timestamp", "reservationId"] {
+        let field = try { payload.get(name)? } catch { NotFound {} => std.json.Value.Null }
+        if key.len() > 1 { key.push(",") }
+        if field.encode() == "-0" { key.push("0") } else { key.push(field.encode()) }
+    }
+    key.push("]")
+    key
+}
+
+fn dispatch(frame: std.json.Value, now: str, pending: std.json.Value,
+            station: [u8], connection: u64, raw: [u8]) -> str needs { Ledger } fails { NotFound, std.json.Bad } {
     if !frame.is_array() || frame.len() < 2 { return "invalid" }
     let id = frame.at(1)?
     if !id.is_str() || length(text(id)) > 36 { return "invalid" }
@@ -42,6 +60,20 @@ fn dispatch(frame: std.json.Value, now: str, pending: std.json.Value) -> str fai
     if status == "unknown" { return reject(encoded, "NotSupported") }
     if status != "ok" { return reject(encoded, "FormationViolation") }
     let action = text(frame.at(2)?)
+    if action == "StartTransaction" || action == "MeterValues" || action == "StopTransaction" {
+        let starting = action == "StartTransaction"
+        let key = if starting { start_identity(frame.at(3)?)? } else { "" }
+        let committed = Ledger.commit(station, connection, raw, frame.encode(), key)
+        if committed < 0 { return reject(encoded, "InternalError") }
+        if starting {
+            let body = "{\"idTagInfo\":{\"status\":\"Accepted\"},\"transactionId\":"
+            body.push_i64(committed)
+            body.push("}")
+            return answer("start", encoded, body)
+        }
+        if action == "MeterValues" { return answer("meter", encoded, "{}") }
+        return answer("stop", encoded, "{}")
+    }
     if action == "BootNotification" || action == "Heartbeat" {
         let body = "{\"currentTime\":"
         body.push(std.json.encode(now))
@@ -69,11 +101,11 @@ fn dispatch(frame: std.json.Value, now: str, pending: std.json.Value) -> str fai
 }
 
 @export("ocpp_handle")
-pub fn ocpp_handle(raw: [u8], clock: [u8], requests: [u8], mut out: [u8]) -> u64 {
+pub fn ocpp_handle(raw: [u8], clock: [u8], requests: [u8], station: [u8], connection: u64, mut out: [u8]) -> u64 {
     let result = try {
         let frame = std.json.Value.parse(std.text.from_utf8_slice(raw)?)?
         let pending = std.json.Value.parse(std.text.from_utf8_slice(requests)?)?
-        dispatch(frame, std.text.from_utf8_slice(clock)?, pending)?
+        provide { Ledger } { dispatch(frame, std.text.from_utf8_slice(clock)?, pending, station, connection, raw)? }
     } catch {
         std.Malformed {} => "invalid",
         std.json.Bad { .. } => "invalid",

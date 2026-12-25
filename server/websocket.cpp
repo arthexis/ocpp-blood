@@ -1,5 +1,7 @@
 // Loopback laboratory only. All sessions and timers use one Asio event loop.
 #include "server.h"
+#include "ledger.hpp"
+#include <sys/stat.h>
 #include <utility>
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
@@ -31,7 +33,7 @@ static string utc_now() {
     return buf;
 }
 
-static string handle(const string& raw, const Pending& pending) {
+static string handle(const string& raw, const Pending& pending, const string& station, uint64_t connection) {
     // Only decimal IDs and fixed action names originate here.
     string requests = "{";
     for (const auto& [id, action] : pending) {
@@ -43,7 +45,8 @@ static string handle(const string& raw, const Pending& pending) {
     auto bytes = [](const string& s) { return reinterpret_cast<const uint8_t*>(s.data()); };
     uint8_t out[2048];
     auto n = ocpp_handle(bytes(raw), raw.size(), bytes(clock), clock.size(),
-                         bytes(requests), requests.size(), out, sizeof out);
+                         bytes(requests), requests.size(), bytes(station), station.size(),
+                         connection, out, sizeof out);
     if (blood_last_trap_code() || !n || n > sizeof out)
         throw std::runtime_error("Blood dispatch failed");
     return string(reinterpret_cast<char*>(out), n);
@@ -91,7 +94,8 @@ static awaitable<void> session(tcp::socket socket, uint64_t number, bool probe) 
     stream.read_message_max(262144);
     co_await stream.async_accept(req, use_awaitable);
     stream.text(true);
-    const string label = std::to_string(number) + " " + string(req.target().substr(1)) + " ";
+    const string station(req.target().substr(1));
+    const string label = std::to_string(number) + " " + station + " ";
     std::cout << label << "connected" << std::endl;
     auto pending = std::make_shared<Pending>();
     net::steady_timer deadline(stream.get_executor());
@@ -102,7 +106,7 @@ static awaitable<void> session(tcp::socket socket, uint64_t number, bool probe) 
             co_await stream.async_close(ws::close_code::unknown_data, use_awaitable);
             co_return;
         }
-        auto result = handle(beast::buffers_to_string(buffer.data()), *pending);
+        auto result = handle(beast::buffers_to_string(buffer.data()), *pending, station, number);
         auto split = result.find('\n');
         auto event = result.substr(0, split);
         if (event.starts_with("result ") || event.starts_with("error ")) {
@@ -153,11 +157,26 @@ static awaitable<void> listen(tcp::acceptor& acceptor, bool probe) {
 }
 
 int main(int argc, char** argv) {
-    if (argc > 2 || (argc == 2 && string(argv[1]) != "--probe")) return 2;
+    bool probe = false;
+    string db;
+    for (int i = 1; i < argc; ++i) {
+        if (string(argv[i]) == "--probe" && !probe) probe = true;
+        else if (string(argv[i]) == "--db" && db.empty() && i + 1 < argc && argv[i+1][0] == '/')
+            db = argv[++i];
+        else return 2;
+    }
+    if (!db.empty()) {
+        umask(0077);
+        try { open_ledger(db); }
+        catch (const std::exception&) {
+            std::cerr << "Cannot initialize P3 ledger" << std::endl;
+            return 1;
+        }
+    }
     net::io_context io(1);
     tcp::acceptor acceptor(io, {net::ip::address_v4::loopback(), 0});
     std::cout << "port " << acceptor.local_endpoint().port() << std::endl;
-    net::co_spawn(io, listen(acceptor, argc == 2), [](std::exception_ptr e) {
+    net::co_spawn(io, listen(acceptor, probe), [](std::exception_ptr e) {
         if (e) std::rethrow_exception(e);
     });
     io.run();

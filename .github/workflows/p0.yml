@@ -22,11 +22,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Ensure Boost.Beast headers are available
+      - name: Ensure Boost.Beast and SQLite headers are available
         run: |
-          if [ ! -f /usr/include/boost/beast.hpp ]; then
+          if [ ! -f /usr/include/boost/beast.hpp ] || [ ! -f /usr/include/sqlite3.h ]; then
             sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends libboost1.83-dev
+            sudo apt-get install -y --no-install-recommends libboost1.83-dev libsqlite3-dev
           fi
       - run: bash ci.sh ${{ matrix.arch }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

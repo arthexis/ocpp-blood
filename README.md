@@ -7,7 +7,7 @@ P2 adds a separate loopback-only test server. There is no deployment path.
 ## Reproduce
 
 On Linux x86-64 or ARM64 with Bash, curl, GNU tar/coreutils, Clang 18,
-G++ with C++20 support, Boost 1.83 headers, binutils and CPython 3.12 with venv, run `bash ci.sh` from this directory.
+G++ with C++20 support, Boost 1.83 headers, SQLite 3.38+ development files with JSON, binutils and CPython 3.12 with venv, run `bash ci.sh` from this directory.
 The script downloads checksum-pinned Blood 0.0.22 and ocpp-csms source,
 builds twice in independent directories, requires identical ELF bytes and
 checks the native architecture. The two hosted Ubuntu 24.04 jobs record
@@ -81,7 +81,7 @@ ephemeral port. Connect a test client to `ws://127.0.0.1:PORT/LAB` offering
 the exact `ocpp1.6` subprotocol. Use a single 1–100 character station ID
 (ASCII letters, digits, hyphen, underscore or dot). The native executable
 has no Python runtime dependency. It has no authentication, TLS listener,
-durable storage or remote bind option. Keep stdout drained during tests.
+default database or remote bind option. Keep stdout drained during tests.
 
 The C++20 adapter uses Boost.Beast for the HTTP upgrade, WebSocket accept
 key, masking, continuation frames, UTF-8 checks, ping/pong and close.
@@ -118,3 +118,46 @@ the three successful handlers with pinned Python session replies, allowing
 for the live UTC clock. CI rebuilds the server twice per architecture and
 checks byte equality before running these tests. This phase does not test
 field hardware, load capacity, production safety or transaction durability.
+
+## P3 · Transaction lab
+
+Give the native server an absolute path to a **dedicated lab database**.
+Use synthetic IDs and samples. The ledger stores original inbound frames,
+including RFID identifiers, in clear text. No database is selected by default.
+
+```sh
+lab=$(mktemp -d)
+./ocpp-server --db "$lab/transactions.sqlite3"
+```
+
+Reconnect to the new ephemeral port after restarting with the same path.
+Only StartTransaction, MeterValues and StopTransaction use this ledger.
+Without a ledger these calls return InternalError. The lab follows the
+permissive reference configuration with no RFID allowlist. P4 owns policy.
+Boot, heartbeat and status behavior stays as described above.
+
+* Blood validates the CALL and generates a stable identity from the five
+  start fields in fixed order. The key includes the station in SQLite.
+  Changing the CALL ID or JSON member order keeps the same transaction ID.
+  Every arrival still produces its own event.
+* A narrow native binding uses system libsqlite3 with WAL, synchronous FULL
+  and BEGIN IMMEDIATE. The projection and evidence are committed together
+  before Blood constructs a successful reply. The server performs writes on
+  its single event loop with a 250 ms SQLite busy timeout. Lock contention
+  and storage latency can delay other clients.
+* Orphan meter and stop frames remain evidence without allocating or reserving
+  IDs. A matching charger can close its open transaction after restart.
+  Repeated stops retain the first closing values. Disconnect never implies stop.
+* Schema version 1 is private to this experiment. Opening a foreign schema,
+  unsupported version or symlink fails. Never point it at a Python deployment.
+  Reports cursor compatibility is P5 work.
+
+`ledger_test.py` compares committed transaction fields, inbound event IDs
+and wire replies with the pinned Python session. The native ledger keeps the
+raw incoming frames. Python's separate outbound diagnostic rows are excluded
+from the ledger comparison. Two server processes also race identical starts
+and distinct starts. A separate CI-only binary exits immediately before or
+after COMMIT for each action. Recovery must preserve all committed evidence,
+roll back incomplete writes and handle a lost acknowledgement. These are
+process-crash tests and do not simulate physical power loss. Neither the
+fault executable nor any lab database is uploaded.
