@@ -59,6 +59,7 @@ done
 cmp "$work/a/server/ocpp-server" "$work/b/server/ocpp-server"
 cmp "$work/a/server/ocpp-shadow" "$work/b/server/ocpp-shadow"
 cp "$work/a/server/ocpp-shadow" .
+if [[ $arch == arm64 ]]; then bash shadow/bookworm.sh "$work"; fi
 readelf -h ocpp-shadow | grep -F "$machine"
 cp "$work/a/server/ocpp-server" .
 readelf -h ocpp-server | grep -F "$machine"
@@ -76,3 +77,7 @@ PYTHONPATH="$work/ref/src:$work/reports/src" "$py" integration_test.py ./ocpp-se
 PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
 PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow
 sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server ocpp-shadow simulation.json > SHA256SUMS
+if [[ $arch == arm64 ]]; then
+  PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow-bookworm
+  sha256sum ocpp-shadow-bookworm bookworm.txt >> SHA256SUMS
+fi

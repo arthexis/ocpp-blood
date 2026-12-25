@@ -1,4 +1,7 @@
 // A policy is re-read for each decision. Never log credentials or names.
+#ifdef OCPP_SHADOW
+#include <openssl/sha.h>
+#endif
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -13,6 +16,10 @@ using std::string;
 using Row = std::vector<string>;
 string policy;
 bool required = false;
+#ifdef OCPP_SHADOW
+std::map<string, bool> snapshot;
+bool frozen = false;
+#endif
 
 string trim(const string &s) {
     auto first = s.find_first_not_of(" \t\r\n\f\v");
@@ -108,9 +115,47 @@ void configure_rfid(const std::string &path, bool explicit_path) {
     required = explicit_path;
 }
 
+#ifdef OCPP_SHADOW
+// The credential is a read-only systemd snapshot, never the classic database.
+bool freeze_policy(const string& path, const string& header) {
+    int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW);
+    if (fd < 0) return false;
+    struct stat info{};
+    bool ok = !fstat(fd, &info) && S_ISREG(info.st_mode) && info.st_size <= 262144;
+    string data;
+    char buf[4096];
+    while (ok) {
+        auto n = read(fd, buf, sizeof buf);
+        if (!n) break;
+        if (n < 0 || data.size()+n > 262144) { ok=false; break; }
+        data.append(buf,n);
+    }
+    close(fd);
+    if (!ok || data.size()!=size_t(info.st_size) || data.find('\0')!=string::npos ||
+        !boost::beast::websocket::detail::check_utf8(data.data(),data.size())) return false;
+    unsigned char digest[SHA256_DIGEST_LENGTH];
+    if (!SHA256(reinterpret_cast<const unsigned char*>(data.data()),data.size(),digest))
+        return false;
+    string expected="RFID ";
+    for (unsigned char b : digest) {
+        constexpr auto hex="0123456789abcdef";
+        expected += hex[b>>4];
+        expected += hex[b&15];
+    }
+    frozen = header==expected && parse(data,snapshot);
+    return frozen;
+}
+#endif
+
 // 1 accepted, 0 invalid, -1 blocked (including unreadable or invalid policy).
 extern "C" int32_t ocpp_rfid(const uint8_t *tag, size_t len) noexcept {
     try {
+#ifdef OCPP_SHADOW
+        if (frozen) {
+            auto it=snapshot.find(trim(string(reinterpret_cast<const char*>(tag),len)));
+            return it==snapshot.end() ? 0 : (it->second ? 1 : -1);
+        }
+#endif
         if (policy.empty())
             return 1;
         int fd = open(policy.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW);

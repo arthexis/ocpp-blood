@@ -43,5 +43,7 @@ jobs:
             ocpp-codec
             ocpp-server
             ocpp-shadow
+            ocpp-shadow-bookworm
+            bookworm.txt
             differential.json
             OCPP-LICENSE
