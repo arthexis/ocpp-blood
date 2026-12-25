@@ -109,6 +109,11 @@ def verify(db, stations, meters, python=False, retries=0):
         expected = {(cp, tx, action): n for cp, tx in stations.items()
                     for action, n in [("StartTransaction", 1 + retries),
                                       ("StopTransaction", 1), ("MeterValues", meters)] if n}
+        if not python:
+            distinct = conn.execute("""SELECT count(*) FROM (
+                SELECT DISTINCT charger_id, unique_id FROM events WHERE action='MeterValues'
+            )""").fetchone()[0]
+            check(distinct == meters * len(stations), "duplicate meter IDs")
         check(counts == expected, f"evidence mismatch {counts}")
 
 
@@ -154,6 +159,7 @@ async def faults(binary, root):
                     while not conn.execute("SELECT count(*) FROM transactions").fetchone()[0]:
                         await asyncio.sleep(.01)
             ws.transport.abort()
+            await asyncio.wait_for(ws.wait_closed(), 3)
     async with service(binary, root) as (url, db, _, _):
         async with connect(url, "LOSS") as ws:
             await call(ws, BOOT, "boot")
