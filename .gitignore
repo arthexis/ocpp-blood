@@ -4,3 +4,6 @@ versions.txt
 results.json
 SHA256SUMS
 __pycache__/
+/codec/table.blood
+/ocpp-codec
+/differential.json

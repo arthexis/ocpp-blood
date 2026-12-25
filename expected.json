@@ -1,0 +1,24 @@
+{
+  "frames": 451,
+  "outcomes": {
+    "accepted": 107,
+    "envelope": 7,
+    "error_code": 1,
+    "json": 1,
+    "missing_action": 1,
+    "oversize": 1,
+    "payload": 331,
+    "unknown_action": 2
+  },
+  "python_permissive": [
+    "[4,\"x\",\"InternalError\",\"bad\"]",
+    "[2,2,\"Heartbeat\",{}]",
+    "[2,\"x\",\"Authorize\",{\"idTag\":\"a\",\"idTag\":\"b\"}]",
+    "[2, \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"Heartbeat\", {}]",
+    "[4,\"x\",\"Bogus\",\"bad\",{}]"
+  ],
+  "schemas": 78,
+  "session_pairs": 13,
+  "sha256": "981e145a9b2212eeabb8acf59652e379c8a5f10e562377961ddba848632c3aa5",
+  "strict_cases": 12
+}
