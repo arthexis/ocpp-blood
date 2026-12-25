@@ -97,7 +97,7 @@ async def parity(url, events):
             ),
             ("BootNotification", {"chargePointVendor": True}, "FormationViolation"),
             ("Heartbeat", {"extra": 1}, "FormationViolation"),
-            ("Authorize", {"idTag": "TEST"}, "NotImplemented"),
+            ("ClearCache", {}, "NotImplemented"),
             ("Unknown", {}, "NotSupported"),
         ]:
             assert (await exchange(ws, [2, "a", action, payload]))[:3] == [4, "a", code]

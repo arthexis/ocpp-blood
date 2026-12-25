@@ -156,7 +156,7 @@ void open_ledger(const string& path) {
 // Return a positive start ID, zero for other durable events, or -1 on failure.
 extern "C" int64_t ocpp_commit(const uint8_t* station, size_t station_len, uint64_t connection,
                               const uint8_t* raw, size_t raw_len, const uint8_t* normalized,
-                              size_t frame_len, const uint8_t* retry, size_t key_len) noexcept {
+                              size_t frame_len, const uint8_t* retry, size_t key_len, int32_t denied) noexcept {
     if (!db) return -1;
     try {
         string_view cp(reinterpret_cast<const char*>(station), station_len);
@@ -165,7 +165,9 @@ extern "C" int64_t ocpp_commit(const uint8_t* station, size_t station_len, uint6
         Write write;
         auto now = Statement("SELECT strftime('%Y-%m-%dT%H:%M:%fZ','now')").scalar();
         int64_t id = 0;
-        if (key_len) {
+        if (denied) {
+            require(key_len > 0);
+        } else if (key_len) {
             string_view key(reinterpret_cast<const char*>(retry), key_len);
             id = allocate(cp,key,frame,now);
         } else {
@@ -174,7 +176,7 @@ extern "C" int64_t ocpp_commit(const uint8_t* station, size_t station_len, uint6
         Statement append(R"SQL(
           INSERT INTO events(received_at,charger_id,session_id,action,unique_id,transaction_id,payload_json,wire)
           VALUES(?1,?2,?3,json_extract(?4,'$[2]'),json_extract(?4,'$[1]'),
-                 coalesce(nullif(?5,0),json_extract(?4,'$[3].transactionId')),
+                 CASE WHEN json_extract(?4,'$[2]')='StartTransaction' THEN ?5 ELSE json_extract(?4,'$[3].transactionId') END,
                  json_extract(?4,'$[3]'),?6)
         )SQL");
         append.bind(1,now);
