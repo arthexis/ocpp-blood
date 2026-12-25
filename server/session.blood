@@ -22,7 +22,8 @@ fn reject(id: str, code: str) -> str {
 }
 
 extern service Ledger {
-    fn commit(station: [u8], connection: u64, raw: [u8], normalized: [u8], retry: [u8]) -> i64 = "ocpp_commit";
+    fn authorize(tag: [u8]) -> i32 = "ocpp_rfid";
+    fn commit(station: [u8], connection: u64, raw: [u8], normalized: [u8], retry: [u8], denied: i32) -> i64 = "ocpp_commit";
 }
 
 // StartTransaction is a flat, closed schema. Encode its five fields in
@@ -52,6 +53,14 @@ fn dispatch(frame: std.json.Value, now: str, pending: std.json.Value,
         if classify(frame, table, action)? != "ok" { return "bad_reply" }
         let event = if kind == "3" { "result " } else { "error " }
         event.push(text(id))
+        if text(id).starts_with("cmd-") {
+            event.push(" ")
+            if kind == "4" { event.push(text(frame.at(2)?)) }
+            else if action == "GetConfiguration" {
+                let support = try { features(frame.at(2)?)? } catch { NotFound {} => "unsupported" }
+                event.push(support)
+            } else { event.push(frame.at(2)?.encode()) }
+        }
         return event
     }
     if kind != "2" { return "invalid" }
@@ -60,11 +69,18 @@ fn dispatch(frame: std.json.Value, now: str, pending: std.json.Value,
     if status == "unknown" { return reject(encoded, "NotSupported") }
     if status != "ok" { return reject(encoded, "FormationViolation") }
     let action = text(frame.at(2)?)
+    if action == "Authorize" {
+        let decision = auth(text(frame.at(3)?.get("idTag")?))
+        return answer("authorize", encoded, id_info(decision, false))
+    }
     if action == "StartTransaction" || action == "MeterValues" || action == "StopTransaction" {
         let starting = action == "StartTransaction"
         let key = if starting { start_identity(frame.at(3)?)? } else { "" }
-        let committed = Ledger.commit(station, connection, raw, frame.encode(), key)
+        let decision = if starting { auth(text(frame.at(3)?.get("idTag")?)) } else { "Accepted" }
+        let denied: i32 = if decision == "Accepted" { 0 } else { 1 }
+        let committed = Ledger.commit(station, connection, raw, frame.encode(), key, denied)
         if committed < 0 { return reject(encoded, "InternalError") }
+        if denied == 1 { return answer("denied", encoded, id_info(decision, true)) }
         if starting {
             let body = "{\"idTagInfo\":{\"status\":\"Accepted\"},\"transactionId\":"
             body.push_i64(committed)

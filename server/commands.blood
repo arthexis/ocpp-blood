@@ -1,0 +1,116 @@
+namespace codec
+
+fn auth(tag: str) -> str needs { Ledger } {
+    let decision = Ledger.authorize(tag.trim())
+    if decision == 1 { return "Accepted" }
+    if decision == 0 { return "Invalid" }
+    "Blocked"
+}
+
+fn id_info(status: str, start: bool) -> str {
+    let body = "{\"idTagInfo\":{\"status\":"
+    body.push(std.json.encode(status))
+    if start { body.push("},\"transactionId\":0}") } else { body.push("}}") }
+    body
+}
+
+fn number(v: std.json.Value) -> i64 {
+    match v.as_i64() { .Some(n) => if n > 2147483647 { -1 } else { n }, .None => -1 }
+}
+
+fn optional_number(v: std.json.Value, key: str, default_value: i64) -> i64 {
+    try { number(v.get(key)?) } catch { NotFound {} => default_value }
+}
+
+fn present(v: std.json.Value, key: str) -> bool {
+    try { let _value = v.get(key)?; true } catch { NotFound {} => false }
+}
+
+fn valid_rate(v: std.json.Value) -> bool {
+    match v.as_f64() { .Some(n) => n >= 0.0 && n <= 2147483647.0, .None => false }
+}
+
+fn profile_ok(p: std.json.Value) -> bool fails { NotFound } {
+    let connector = number(p.get("connectorId")?)
+    let profile = p.get("csChargingProfiles")?
+    if connector < 0 || number(profile.get("stackLevel")?) < 0 || number(profile.get("chargingProfileId")?) < 0 { return false }
+    let purpose = text(profile.get("chargingProfilePurpose")?)
+    if purpose == "ChargePointMaxProfile" && connector != 0 { return false }
+    if purpose == "TxProfile" && (connector == 0 || number(profile.get("transactionId")?) < 1) { return false }
+    if purpose != "TxProfile" && present(profile, "transactionId") { return false }
+    let kind = text(profile.get("chargingProfileKind")?)
+    let recurring = try { text(profile.get("recurrencyKind")?) } catch { NotFound {} => "" }
+    if (kind == "Recurring") == recurring.is_empty() { return false }
+    let schedule = profile.get("chargingSchedule")?
+    if optional_number(schedule, "duration", 1) <= 0 { return false }
+    if present(schedule, "minChargingRate") && !valid_rate(schedule.get("minChargingRate")?) { return false }
+    let periods = schedule.get("chargingSchedulePeriod")?
+    if periods.len() == 0 || periods.len() > 256 { return false }
+    let prev: i64 = -1
+    for i in 0..periods.len() {
+        let item = periods.at(i)?
+        let start = number(item.get("startPeriod")?)
+        if start <= prev || (i == 0 && start != 0) { return false }
+        if start >= optional_number(schedule, "duration", 2147483647) { return false }
+        prev = start
+        let phases = optional_number(item, "numberPhases", 3)
+        if phases < 1 || phases > 3 { return false }
+        if !valid_rate(item.get("limit")?) { return false }
+    }
+    true
+}
+
+// Closed local command set. Zero rejects, one admits, two requires SmartCharging.
+fn admit(frame: std.json.Value) -> i32 needs { Ledger } fails { NotFound, std.json.Bad } {
+    if classify(frame, std.json.Value.parse(schemas())?, "")? != "ok" || frame.at(0)?.encode() != "2" { return 0 }
+    let action = text(frame.at(2)?)
+    let p = frame.at(3)?
+    if optional_number(p, "connectorId", 0) < 0 { return 0 }
+    if action == "RemoteStartTransaction" {
+        let tag = text(p.get("idTag")?)
+        if tag.trim().is_empty() || auth(tag) != "Accepted" || optional_number(p, "connectorId", 1) == 0 { return 0 }
+        // Profiles use the dedicated, capability-checked command.
+        if present(p, "chargingProfile") { return 0 }
+        return 1
+    }
+    if action == "RemoteStopTransaction" {
+        return if number(p.get("transactionId")?) > 0 { 1 } else { 0 }
+    }
+    if action == "SetChargingProfile" { return if profile_ok(p)? { 2 } else { 0 } }
+    if action == "ClearChargingProfile" {
+        if p.len() == 0 || optional_number(p,"id",0) < 0 || optional_number(p,"stackLevel",0) < 0 { return 0 }
+        return 2
+    }
+    if action == "GetCompositeSchedule" { return if number(p.get("duration")?) > 0 { 2 } else { 0 } }
+    if action == "UnlockConnector" && number(p.get("connectorId")?) <= 0 { return 0 }
+    match action {
+        "UnlockConnector" | "TriggerMessage" | "ChangeAvailability" | "Reset" |
+        "GetConfiguration" | "GetLocalListVersion" | "ClearCache" => 1,
+        _ => 0,
+    }
+}
+
+@export("ocpp_admit")
+pub fn ocpp_admit(raw: [u8]) -> i32 {
+    try {
+        let frame = std.json.Value.parse(std.text.from_utf8_slice(raw)?)?
+        provide { Ledger } { admit(frame)? }
+    } catch {
+        std.Malformed {} => 0,
+        std.json.Bad { .. } => 0,
+        NotFound {} => 0,
+    }
+}
+
+fn features(payload: std.json.Value) -> str fails { NotFound } {
+    let entries = payload.get("configurationKey")?
+    for i in 0..entries.len() {
+        let entry = entries.at(i)?
+        if text(entry.get("key")?) == "SupportedFeatureProfiles" {
+            for name in text(entry.get("value")?).split(",") {
+                if name.trim() == "SmartCharging" { return "smart" }
+            }
+        }
+    }
+    "unsupported"
+}

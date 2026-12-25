@@ -132,8 +132,8 @@ lab=$(mktemp -d)
 
 Reconnect to the new ephemeral port after restarting with the same path.
 Only StartTransaction, MeterValues and StopTransaction use this ledger.
-Without a ledger these calls return InternalError. The lab follows the
-permissive reference configuration with no RFID allowlist. P4 owns policy.
+Without a ledger these calls return InternalError. See P4 for the
+RFID policy applied to incoming starts.
 Boot, heartbeat and status behavior stays as described above.
 
 * Blood validates the CALL and generates a stable identity from the five
@@ -161,3 +161,62 @@ after COMMIT for each action. Recovery must preserve all committed evidence,
 roll back incomplete writes and handle a lost acknowledgement. These are
 process-crash tests and do not simulate physical power loss. Neither the
 fault executable nor any lab database is uploaded.
+
+## P4 · Authorization and remote commands
+
+Use synthetic tags and a simulated charger on loopback. For a mandatory
+allowlist across restarts, pass an absolute path explicitly.
+
+```sh
+lab=$(mktemp -d)
+printf 'rfid,name,enabled\n001,Example,true\n002,Disabled,false\n' > "$lab/rfid.csv"
+./ocpp-server --db "$lab/lab.sqlite3" --rfid "$lab/rfid.csv" --control
+```
+
+Blood checks Authorize, StartTransaction and outgoing RemoteStartTransaction
+against the current file on each decision. Enabled tags are Accepted,
+disabled tags Blocked and unknown tags Invalid. A denied incoming start
+records evidence with ID zero without allocating a transaction. The native
+reader accepts regular UTF-8 CSV files up to 256 KiB. Duplicate tags,
+malformed policy and unreadable explicit paths block authorization.
+Without `--rfid`, the server looks for rfid.csv beside the ledger. Missing
+policy is permissive until observed in that process, including when neither
+path is configured. Removing an observed file blocks access until restored.
+
+### Operator pipe
+
+Only `--control` reads stdin. It cannot be combined with `--probe`.
+Use a trusted local pipe and drain stdout continuously. Each line contains
+the connection number from the boot event, action and compact JSON object
+(64 KiB including newline). Wait for each result before sending the next.
+For example, after `1 LAB boot`, request the feature list.
+
+```text
+1 GetConfiguration {"key":["SupportedFeatureProfiles"]}
+```
+
+Only a correlated `smart` result permits these three commands. The lab
+requires confirmed SmartCharging support even when the reference permits
+unknown capability. Reboot, reconnect or another configuration request
+resets confirmation. Clear requires a selector.
+
+```text
+1 SetChargingProfile {"connectorId":0,"csChargingProfiles":{"chargingProfileId":1,"stackLevel":0,"chargingProfilePurpose":"ChargePointMaxProfile","chargingProfileKind":"Absolute","chargingSchedule":{"startSchedule":"2000-01-01T00:00:00Z","chargingRateUnit":"W","chargingSchedulePeriod":[{"startPeriod":0,"limit":60000}]}}}
+1 GetCompositeSchedule {"connectorId":0,"duration":86400,"chargingRateUnit":"W"}
+1 ClearChargingProfile {"id":1}
+```
+
+Also supported are RemoteStartTransaction (without embedded profile),
+RemoteStopTransaction, UnlockConnector, ChangeAvailability, Reset,
+ClearCache, TriggerMessage and GetLocalListVersion. Blood validates the
+action and payload before transmission. Profile checks include purpose,
+connector, recurrence, phase count and up to 256 ordered periods from zero.
+
+One request per booted connection may be outstanding. The server reports
+the command ID and result or error, expires it after three seconds and
+never retries automatically. Acceptance does not change the transaction
+ledger or establish charger state. Only inbound transaction events update
+the ledger. Command results are ephemeral. No additional listener is opened.
+
+CI runs `policy_test.py` against the pinned Python RFID loader, uses its
+60 kW template and exercises the command pipe with a simulated charger.
