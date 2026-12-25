@@ -2,6 +2,7 @@
 replay
 versions.txt
 results.json
+simulation.json
 SHA256SUMS
 __pycache__/
 /codec/table.blood

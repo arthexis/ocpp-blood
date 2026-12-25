@@ -268,3 +268,38 @@ reading per channel wins. Other telemetry, configuration and live
 status are omitted. Raw frames and tag fields remain in the ledger.
 Use synthetic data only. The installer manages one binary, with no
 service registration, host provisioning or deployment.
+
+## P6 · Simulation and endurance
+
+Run from this directory with Linux, Python 3.12 and the pinned requirements.
+Use a dedicated isolated machine with sufficient temporary disk space.
+No external endpoints, credentials or real charger data are needed.
+
+```sh
+python3 simulation.py ./ocpp-server --seconds 604800 --output week.json > progress.jsonl
+```
+
+The harness first aborts a connection after an independently verified commit
+without consuming its ACK, kills the process, retries after restart and checks
+allocation and evidence. The timed test then runs one new server continuously
+with four loopback chargers and one meter reading per station roughly every
+five seconds. A missed reply, 15-second traffic gap, disconnect, unexpected
+process exit or final integrity, projection or evidence count failure fails
+the run. Progress records sample RSS, CPU, file descriptors and writes.
+Use a fresh output name. Only a successful uninterrupted week counts.
+CI runs a 12-second smoke test. Separate runs cannot be added together.
+
+CI also passes `--compare` with the pinned CSMS source on PYTHONPATH.
+Two trials per engine in ABBA order each use a new ledger, one charger,
+10 warmup and 240 sequential MeterValues requests. The Python adapter
+uses real ChargePointSession handlers and EventStore over WebSockets.
+The simulator is outside measured server processes. Each trial verifies
+the final transaction and inbound evidence after process termination.
+
+See simulation.json for readiness, warm RSS, one-second idle counters,
+process CPU ticks per workload converted to microseconds per message,
+Linux write accounting and round-trip percentiles. CPU resolution is
+one scheduler tick and write counters include filesystem effects.
+Python records additional evidence. These measurements describe the
+tested paths on shared CI runners. They cannot establish equivalent
+service cost, fleet capacity, field reliability or idle CPU targets.

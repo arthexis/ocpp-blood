@@ -70,4 +70,5 @@ mkdir "$work/reports"
 curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-reports/tar.gz/$reports" -o "$work/reports.tar.gz"
 tar xzf "$work/reports.tar.gz" -C "$work/reports" --strip-components=1
 PYTHONPATH="$work/ref/src:$work/reports/src" "$py" integration_test.py ./ocpp-server
-sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server > SHA256SUMS
+PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
+sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server simulation.json > SHA256SUMS
