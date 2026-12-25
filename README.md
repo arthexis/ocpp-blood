@@ -272,7 +272,7 @@ service registration, host provisioning or deployment.
 ## P6 · Simulation and endurance
 
 Run from this directory with Linux, Python 3.12 and the pinned requirements.
-Use a dedicated isolated machine with sufficient temporary disk space.
+Use a dedicated isolated machine with sufficient persistent disk space.
 No external endpoints, credentials or real charger data are needed.
 
 ```sh
@@ -286,7 +286,16 @@ with four loopback chargers and one meter reading per station roughly every
 five seconds. A missed reply, 15-second traffic gap, disconnect, unexpected
 process exit or final integrity, projection or evidence count failure fails
 the run. Progress records sample RSS, CPU, file descriptors and writes.
-Use a fresh output name. Only a successful uninterrupted week counts.
+Use a fresh output name on a local filesystem supporting hard links.
+The private sibling directory week.json.run retains all synthetic ledgers,
+including soak/lab.db and any WAL and SHM files. Preserve it as a unit.
+After setup, normal completion and caught failures publish a terminal JSON
+receipt at week.json with status passed or failed, phase and duration request.
+A failed run exits nonzero. A hard kill, storage failure or host loss can
+prevent publication. Missing receipt means incomplete. Neither path is reused.
+Archive and clean up retained data manually after review. Weekly runs are
+refused in Actions. The four-second failure regression alters only synthetic
+meter evidence at stop and verifies the failure receipt and surviving ledger. Only a successful uninterrupted week counts.
 CI runs a 12-second smoke test. Separate runs cannot be added together.
 
 CI also passes `--compare` with the pinned CSMS source on PYTHONPATH.

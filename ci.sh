@@ -68,6 +68,7 @@ g++ -std=c++20 -O1 -pthread -DOCPP_FAULT_TESTS "$work/a/server/websocket.o" serv
     "$work/a/server/server.a" -ldl -lsqlite3 -o "$work/crash-test"
 PYTHONPATH="$work/ref/src" "$py" ledger_test.py ./ocpp-server "$work/crash-test"
 PYTHONPATH="$work/ref/src" "$py" policy_test.py ./ocpp-server
+"$py" simulation_failure_test.py ./ocpp-server
 reports=69677688501060148ae785dd80e66af04f44be7f
 mkdir "$work/reports"
 curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-reports/tar.gz/$reports" -o "$work/reports.tar.gz"

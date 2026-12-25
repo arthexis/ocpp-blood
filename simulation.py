@@ -8,7 +8,6 @@ import os
 import platform
 import sqlite3
 import sys
-import tempfile
 import time
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
@@ -113,7 +112,7 @@ def verify(db, stations, meters, python=False, retries=0):
             distinct = conn.execute("""SELECT count(*) FROM (
                 SELECT DISTINCT charger_id, unique_id FROM events WHERE action='MeterValues'
             )""").fetchone()[0]
-            check(distinct == meters * len(stations), "duplicate meter IDs")
+            check(distinct == meters * len(stations), "missing or duplicate meter IDs")
         check(counts == expected, f"evidence mismatch {counts}")
 
 
@@ -211,23 +210,43 @@ async def soak(binary, root, seconds):
                 first=first, last=current)
 
 
+def publish(output, root, result, status):
+    result.update(status=status, finished_utc=datetime.now(UTC).isoformat())
+    receipt = root / "receipt.json"
+    receipt.write_text(json.dumps(result, indent=2) + "\n")
+    # Atomic, no overwrite. The run directory is a sibling on the same filesystem.
+    os.link(receipt, output)
+
+
 async def main(args):
     binary = args.binary.resolve()
     result = dict(arch=platform.machine(), sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
                   binary_bytes=binary.stat().st_size, reference=os.getenv("REFERENCE"),
                   ticks_s=os.sysconf("SC_CLK_TCK"), trials=[])
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
+    root = args.output.absolute().with_name(args.output.name + ".run")
+    root.mkdir(mode=0o700)
+    result.update(started_utc=datetime.now(UTC).isoformat(), requested_seconds=args.seconds,
+                  run_dir=root.name, phase="setup")
+    try:
+        if args.seconds >= 604800 and os.getenv("GITHUB_ACTIONS") == "true":
+            raise RuntimeError("weekly endurance requires a dedicated isolated host")
         if args.compare:
             for i, python in enumerate([False, True, True, False]):
+                result["phase"] = f"benchmark-{i}"
                 folder = root / str(i)
                 folder.mkdir()
                 result["trials"].append(await benchmark(binary, folder, python))
+        result["phase"] = "faults"
         await faults(binary, root)
+        result["phase"] = "soak"
         folder = root / "soak"
         folder.mkdir()
         result["soak"] = await soak(binary, folder, args.seconds)
-    args.output.write_text(json.dumps(result, indent=2) + "\n")
+    except BaseException as exc:
+        result.update(error_type=type(exc).__name__, error=str(exc)[:512])
+        publish(args.output, root, result, "failed")
+        raise
+    publish(args.output, root, result, "passed")
     print("PASS simulation", json.dumps(result))
 
 
@@ -238,6 +257,6 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.seconds < 1 or args.output.exists():
+    if args.seconds < 1 or os.path.lexists(args.output):
         parser.error("positive duration and unused output path required")
     asyncio.run(main(args))
