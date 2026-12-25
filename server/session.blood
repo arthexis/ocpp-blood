@@ -1,0 +1,85 @@
+namespace codec
+
+// Return a bounded local event line followed by an optional OCPP frame.
+// No peer-controlled free text is copied to an event.
+fn answer(event: str, id: str, payload: str) -> str {
+    let result = event.clone()
+    result.push("\n[3,")
+    result.push(id)
+    result.push(",")
+    result.push(payload)
+    result.push("]")
+    result
+}
+
+fn reject(id: str, code: str) -> str {
+    let result = "rejected\n[4,"
+    result.push(id)
+    result.push(",")
+    result.push(std.json.encode(code))
+    result.push(",\"Request rejected\",{}]")
+    result
+}
+
+fn dispatch(frame: std.json.Value, now: str, pending: std.json.Value) -> str fails { NotFound, std.json.Bad } {
+    if !frame.is_array() || frame.len() < 2 { return "invalid" }
+    let id = frame.at(1)?
+    if !id.is_str() || length(text(id)) > 36 { return "invalid" }
+    let kind = frame.at(0)?.encode()
+    let table = std.json.Value.parse(schemas())?
+    if kind == "3" || kind == "4" {
+        // Only locally generated IDs in this connection's pending map can match.
+        let action = try { text(pending.get(text(id))?) } catch { NotFound {} => "" }
+        if action.is_empty() { return "unmatched" }
+        if classify(frame, table, action)? != "ok" { return "bad_reply" }
+        let event = if kind == "3" { "result " } else { "error " }
+        event.push(text(id))
+        return event
+    }
+    if kind != "2" { return "invalid" }
+    let encoded = id.encode()
+    let status = try { classify(frame, table, "")? } catch { NotFound {} => "unknown" }
+    if status == "unknown" { return reject(encoded, "NotSupported") }
+    if status != "ok" { return reject(encoded, "FormationViolation") }
+    let action = text(frame.at(2)?)
+    if action == "BootNotification" || action == "Heartbeat" {
+        let body = "{\"currentTime\":"
+        body.push(std.json.encode(now))
+        if action == "BootNotification" {
+            body.push(",\"interval\":60,\"status\":\"Accepted\"}")
+            return answer("boot", encoded, body)
+        }
+        body.push("}")
+        return answer("heartbeat", encoded, body)
+    }
+    if action == "StatusNotification" {
+        let payload = frame.at(3)?
+        let connector = payload.get("connectorId")?
+        let index = match connector.as_u64() { .Some(n) => n, .None => 0xffffffffffffffff }
+        if index > 2147483647 { return reject(encoded, "PropertyConstraintViolation") }
+        let event = "status "
+        event.push_u64(index)
+        event.push(" ")
+        event.push(text(payload.get("status")?))
+        event.push(" ")
+        event.push(text(payload.get("errorCode")?))
+        return answer(event, encoded, "{}")
+    }
+    reject(encoded, "NotImplemented")
+}
+
+@export("ocpp_handle")
+pub fn ocpp_handle(raw: [u8], clock: [u8], requests: [u8], mut out: [u8]) -> u64 {
+    let result = try {
+        let frame = std.json.Value.parse(std.text.from_utf8_slice(raw)?)?
+        let pending = std.json.Value.parse(std.text.from_utf8_slice(requests)?)?
+        dispatch(frame, std.text.from_utf8_slice(clock)?, pending)?
+    } catch {
+        std.Malformed {} => "invalid",
+        std.json.Bad { .. } => "invalid",
+        NotFound {} => "invalid",
+    }
+    if result.len() > out.len() { return 0 }
+    for i in 0..result.len() { out[i] = result.byte(i) }
+    result.len()
+}

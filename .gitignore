@@ -7,3 +7,4 @@ __pycache__/
 /codec/table.blood
 /ocpp-codec
 /differential.json
+/ocpp-server
