@@ -6,4 +6,6 @@ mkdir -p "$dir"
 cp server/{package,session}.blood codec/protocol.blood "$dir/"
 cp "$2" "$dir/table.blood"
 (cd "$dir" && HOME="$PWD" blood build codec --release --emit staticlib --emit-header server.h -o server.a)
-g++ -std=c++20 -O1 -pthread -Wall -Wextra -I"$dir" server/websocket.cpp "$dir/server.a" -ldl -o "$dir/ocpp-server"
+flags=(-std=c++20 -O1 -pthread -Wall -Wextra)
+g++ "${flags[@]}" -I"$dir" -c server/websocket.cpp -o "$dir/websocket.o"
+g++ "${flags[@]}" "$dir/websocket.o" server/ledger.cpp "$dir/server.a" -ldl -lsqlite3 -o "$dir/ocpp-server"
