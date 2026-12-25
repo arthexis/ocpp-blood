@@ -37,6 +37,7 @@ jobs:
           path: |
             replay
             results.json
+            simulation.json
             versions.txt
             SHA256SUMS
             ocpp-codec
