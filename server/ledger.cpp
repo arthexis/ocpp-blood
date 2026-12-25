@@ -138,7 +138,8 @@ void open_ledger(const string& path) {
         require(Statement("PRAGMA user_version").scalar() == "0");
     } else {
         require(Statement("PRAGMA application_id").scalar() == "1329746000");
-        require(Statement("PRAGMA user_version").scalar() == "1");
+        auto version = Statement("PRAGMA user_version").scalar();
+        require(version == "1" || version == "2");
     }
     require(Statement("PRAGMA journal_mode=WAL").scalar() == "wal");
     exec("PRAGMA synchronous=FULL");
@@ -149,6 +150,14 @@ void open_ledger(const string& path) {
         exec("COMMIT");
     }
     require(Statement("PRAGMA quick_check").scalar() == "ok");
+    if (Statement("PRAGMA user_version").scalar() == "1") {
+        Write migrate;
+        exec("CREATE TABLE identity(source TEXT PRIMARY KEY) STRICT;"
+             "INSERT INTO identity VALUES(lower(hex(randomblob(16))));"
+             "PRAGMA user_version=2");
+        exec("COMMIT");
+    }
+    require(Statement("SELECT count(*) FROM identity WHERE length(source)=32").scalar() == "1");
     run_id = Statement("SELECT lower(hex(randomblob(16)))").scalar();
 }
 
@@ -198,4 +207,24 @@ extern "C" int64_t ocpp_commit(const uint8_t* station, size_t station_len, uint6
     } catch (...) {
         return -1;
     }
+}
+
+std::string export_page(const string& path, const string& after, const string& limit) {
+    for (auto s : {after, limit})
+        require(!s.empty() && s.find_first_not_of("0123456789") == string::npos);
+    auto count = std::stoll(limit);
+    require(count >= 1 && count <= 100 && path.starts_with('/'));
+    sqlite3* conn = nullptr;
+    int rc = sqlite3_open_v2(path.c_str(), &conn, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nullptr);
+    db.reset(conn);
+    require(rc == SQLITE_OK);
+    exec("PRAGMA trusted_schema=OFF; BEGIN");
+    require(Statement("PRAGMA application_id").scalar() == "1329746000");
+    require(Statement("PRAGMA user_version").scalar() == "2");
+    Statement query(
+#include "export.inc"
+    );
+    query.bind(1, std::stoll(after));
+    query.bind(2, count);
+    return query.scalar();
 }

@@ -65,4 +65,9 @@ g++ -std=c++20 -O1 -pthread -DOCPP_FAULT_TESTS "$work/a/server/websocket.o" serv
     "$work/a/server/server.a" -ldl -lsqlite3 -o "$work/crash-test"
 PYTHONPATH="$work/ref/src" "$py" ledger_test.py ./ocpp-server "$work/crash-test"
 PYTHONPATH="$work/ref/src" "$py" policy_test.py ./ocpp-server
+reports=69677688501060148ae785dd80e66af04f44be7f
+mkdir "$work/reports"
+curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-reports/tar.gz/$reports" -o "$work/reports.tar.gz"
+tar xzf "$work/reports.tar.gz" -C "$work/reports" --strip-components=1
+PYTHONPATH="$work/ref/src:$work/reports/src" "$py" integration_test.py ./ocpp-server
 sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server > SHA256SUMS

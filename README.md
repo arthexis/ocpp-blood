@@ -220,3 +220,51 @@ the ledger. Command results are ephemeral. No additional listener is opened.
 
 CI runs `policy_test.py` against the pinned Python RFID loader, uses its
 60 kW template and exercises the command pipe with a simulated charger.
+
+## P5 · Isolated integration
+
+Install or repair a lab copy using a trusted build digest from SHA256SUMS.
+The destination must be an absolute, private directory owned by the caller.
+Use a fresh runtime directory for each invocation.
+
+```sh
+lab=$(mktemp -d)
+bash install.sh ./ocpp-server "$lab/bin" "$(awk '$2=="ocpp-server"{print $1}' SHA256SUMS)"
+runtime=$(mktemp -d "$lab/run.XXXXXXXX")
+"$lab/bin/ocpp-server" --db "$lab/events.db" --socket "$runtime/control.sock"
+```
+
+The installer verifies a staged file before atomic replacement, skips an
+identical installation and never starts a service. To repair, repeat with
+a known good build compatible with the current ledger. Server startup
+upgrades v1 to v2 in a transaction, adding a random source ID while
+preserving events and transaction numbers. Future versions are refused.
+Keep independent ledgers for independent sources. Clones retain identity.
+
+The optional Linux socket accepts one P4 command line per connection
+from the same effective UID, with a two-second I/O deadline. Replies are
+`sent cmd-N` or `refused REASON`. Drain stdout for final results. This
+is a session-number lab protocol, separate from Python's JSON RPC.
+Socket mode excludes stdin and probe mode. Existing paths are never
+removed. Use a private directory (0700) and a new path after restart.
+
+### Reports
+
+```sh
+"$lab/bin/ocpp-server" --export "$lab/events.db" 0 50 > page.json
+```
+
+Arguments are the database, exclusive event cursor and limit (1–100).
+Pass cursor.next back only after Reports commits the page. The native
+read-only command emits ocpp-csms/export/v1 from one SQLite snapshot.
+CI exercises the pinned Reports warehouse importer, including repeated
+pages and an empty tail. Compatibility is at the export boundary.
+Never open a Python CSMS database with this server.
+
+Scope is P3 inbound transaction events, their current transaction
+projections and raw unphased import registers and power (Wh, kWh, W,
+kW, JSON numeric strings). Per timestamp entry the maximum matching
+reading per channel wins. Other telemetry, configuration and live
+status are omitted. Raw frames and tag fields remain in the ledger.
+Use synthetic data only. The installer manages one binary, with no
+service registration, host provisioning or deployment.
