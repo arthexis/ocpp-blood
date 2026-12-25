@@ -30,18 +30,17 @@ jobs:
           fi
       - run: bash ci.sh ${{ matrix.arch }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && hashFiles('simulation.json') != ''
         with:
           name: replay-${{ matrix.arch }}
           if-no-files-found: error
           retention-days: 7
           path: |
-            replay
             results.json
             simulation.json
+            simulation.json.run/**
             versions.txt
             SHA256SUMS
-            ocpp-codec
-            ocpp-server
-            ocpp-shadow
             differential.json
             OCPP-LICENSE
+            !ocpp-*
