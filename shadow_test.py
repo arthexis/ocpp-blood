@@ -5,6 +5,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 import tempfile
 from pathlib import Path
 
@@ -51,7 +52,29 @@ def offline(root):
     run([[1, "A", "X"*4100, {}]], 2)
     many = [[i, "A", HEART, [3, "02", {"currentTime":"2026-01-01T00:00:00Z"}]]
             for i in range(1, 4097)]
-    print("Shadow window", run(many))
+    print("Shadow heartbeats", run(many))
+    window = records[:1]
+    for i in range(2, 4096):
+        window.append([i, "A", [2, str(i), "MeterValues", records[1][2][3]],
+                       [3, str(i), {}]])
+    window.append([4096, *records[-1][1:]])
+    result = run(window)
+    assert result["matched"] == 4096 and result["meter_checks"] == 1
+    assert 0 < result["peak_kib"] < 32768 and result["cpu_us"] > 0
+    print("Shadow meters", result)
+    read, write = os.pipe()
+    os.set_blocking(write, False)
+    feed = Feed(write)
+    cost = 0
+    for _, station, request, reply in window:
+        raw, response = json.dumps(request), json.dumps(reply)
+        before = time.thread_time_ns()
+        feed.copy(station, raw, response)
+        cost += time.thread_time_ns() - before
+        assert not feed.dropped and os.read(read, 4096)
+    assert feed.finish()
+    os.close(read)
+    print("Publisher mean CPU us/pair", round(cost / 4096000, 2))
     run(many + [[4097, *many[0][1:]]], 2)
 
 

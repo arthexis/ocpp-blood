@@ -2,7 +2,8 @@
 #include "server.h"
 #include <iostream>
 #include <map>
-#include <sys/resource.h>
+#include <fstream>
+#include <ctime>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -152,11 +153,21 @@ int main(int argc, char** argv) {
         std::cerr << "invalid or incomplete shadow window\n";
         return 2;
     }
-    struct rusage usage{};
-    getrusage(RUSAGE_SELF,&usage);
+    // ru_maxrss can include the forked parent's high water before exec.
+    // Linux VmHWM belongs to this executable's address space.
+    std::ifstream status("/proc/self/status");
+    string tag;
+    long peak = 0;
+    while (status >> tag) {
+        if (tag=="VmHWM:") { status >> peak; break; }
+        std::getline(status,tag);
+    }
+    timespec cpu{};
+    if (peak<=0 || clock_gettime(CLOCK_PROCESS_CPUTIME_ID,&cpu)) return 2;
+    auto micros = cpu.tv_sec*1000000LL + cpu.tv_nsec/1000;
     std::cout << "{\"seen\":" << seen << ",\"matched\":" << matched
               << ",\"different\":" << different << ",\"unmapped\":" << unmapped
               << ",\"unsupported\":" << unsupported << ",\"meter_checks\":" << energy_checks
-              << ",\"peak_kib\":" << usage.ru_maxrss << "}" << std::endl;
+              << ",\"peak_kib\":" << peak << ",\"cpu_us\":" << micros << "}" << std::endl;
     return different || unmapped || unsupported ? 1 : 0;
 }

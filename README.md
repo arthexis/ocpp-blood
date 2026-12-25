@@ -364,3 +364,9 @@ storage writes, missed traffic and Reports lag, and verify that disabling
 the tap and stopping the shadow leaves classic unaffected. Stop on lost
 evidence, pressure, lag, new errors or latency regression. Production
 requires separate approval. Shadow windows do not count as the P6 soak.
+
+CI also runs 4096 heartbeats and a separate 4096-pair start/meter/stop
+window. For the latter it checks the process RSS high-water mark from
+Linux /proc/self/status against 32 MiB. CPU time includes initialization.
+The independent publisher microbenchmark drains the pipe between writes.
+Neither test applies the systemd cgroup or measures production latency.
