@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -67,6 +68,7 @@ async def check(root):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError
+    logging.getLogger("websockets.server").setLevel(logging.CRITICAL)
     with tempfile.TemporaryDirectory() as directory:
         asyncio.run(asyncio.wait_for(check(Path(directory)), 25))
     print("PASS classic publisher, charger selection, matched RFID and policy rejection")

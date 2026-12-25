@@ -337,12 +337,12 @@ not compare Reports calculations or prove a charger executed a command.
 
 ### Optional live adapter (uninstalled)
 
-`shadow/tap.py` is a single-writer adapter. The integration example in
+`shadow/tap.py` is a synthetic pipe fixture. The integration example in
 `shadow_test.py` wraps a classic connection and routes inbound calls through
 Mirror. Actual replies go to the charger before copying. The mirror is
 best effort and uses nonblocking atomic pipe writes of at most 4096 bytes.
 A failed write or oversized frame invalidates the window. The host must
-continue normally if Feed.open_live fails, call finish once at the end
+continue normally if the reader is absent, call finish once at the end
 and check both producer counters and consumer exit. Only successful
 paired traffic is observed. No inference about unobserved traffic.
 `--pipe` requires a final END record with the exact producer count.
@@ -355,7 +355,7 @@ the approved writer. The service creates a private one-writer FIFO and
 unlinks the name on connection. It needs no production database access.
 A 15-minute timeout, 5% CPU quota, 16 MiB memory high watermark, 32 MiB
 hard cap, no swap and low scheduling priority bound the consumer. Live
-mode currently uses permissive RFID. The limits do not cover classic-side
+mode requires a verified RFID credential. The limits do not cover classic-side
 copy overhead. The unit and adapter are not installed by install.sh.
 
 Before considering a production host, validate these controls on staging,
@@ -370,3 +370,36 @@ window. For the latter it checks the process RSS high-water mark from
 Linux /proc/self/status against 32 MiB. CPU time includes initialization.
 The independent publisher microbenchmark drains the pipe between writes.
 Neither test applies the systemd cgroup or measures production latency.
+
+## P6.2 · Bookworm and classic integration
+
+Use the ARM64 artifact named `ocpp-shadow-bookworm` for Debian 12. The
+regular Ubuntu binary targets different system libraries. The workflow
+generates the Blood static library twice on native ARM64 with the pinned
+compiler, then compiles the adapter and links each pass in Debian 12.
+It pins the container digest, compares the installed package inventory
+with `shadow/bookworm-arm64.lock`, checks byte equality, runs a smoke
+test in Bookworm, checks GLIBC, GLIBCXX and OpenSSL symbol requirements
+and publishes package and ABI evidence in bookworm.txt. The build uses
+Debian mirrors. If package versions change, review the lock and rebuild
+both passes before accepting an update. Required runtime libraries include
+libsqlite3-0, libstdc++6 and libssl3. The compiler and Python are CI tools.
+
+Live input uses the optional publisher in arthexis/ocpp-csms#446.
+The one selected connection writes a SHA-256 header for the exact bytes
+of its validated rfid.csv. The shadow loads an independent systemd
+credential from /etc/ocpp-blood-shadow/rfid.csv, verifies the digest
+and parses that snapshot once. Never put real policy files in Git.
+Absent, malformed or mismatched policy invalidates live capture. Classic
+stops copying on policy identity changes. A missing allowlist cannot
+enable implicit allow-all in live mode. The producer stops after ten
+minutes, on disconnect or at its pair limit. Check both sides' outcomes.
+The offline `--paired /absolute/path` mode exercises this same format.
+The legacy fixture and `--pipe` are limited to synthetic tests.
+
+Hosted CI tests the paired repositories on loopback. In a separate
+transient unit it uses a temporary dynamic account and synthetic
+credential, checks effective cgroup v2 limits and a private network
+namespace, then submits an authorization through the live FIFO.
+The service template remains uninstalled. No field accounts, group
+membership, service overrides or customer data are managed by these tests.

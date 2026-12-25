@@ -3,9 +3,15 @@
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+executable=$(sudo mktemp /run/ci-shadow.XXXXXXXX)
+cleanup() {
+  if [[ -n ${child:-} ]]; then sudo systemctl stop "$unit" 2>/dev/null || true; fi
+  sudo rm -f "$executable"
+  rm -rf "$work"
+}
+trap cleanup EXIT
 chmod 755 "$work"
-install -m755 "$1" "$work/shadow"
+sudo install -m755 "$1" "$executable"
 printf 'TEST,example,true\n' > "$work/policy"
 unit=ocpp-shadow-ci-$RANDOM
 props=()
@@ -15,13 +21,14 @@ while IFS= read -r setting; do
     *) props+=("--property=$setting") ;;
   esac
 done < shadow/ocpp-blood-shadow.service
-sudo systemd-run --unit="$unit" --wait --collect --pipe --quiet --property=DynamicUser=yes --property="BindReadOnlyPaths=$work/shadow:/run/ci-shadow" \
+sudo systemd-run --unit="$unit" --wait --collect --pipe --quiet --property=DynamicUser=yes \
   --property="LoadCredential=rfid.csv:$work/policy" "${props[@]}" \
-  /run/ci-shadow --live > "$work/summary" &
+  "$executable" --live > "$work/summary" &
 child=$!
 fifo=/run/ocpp-blood-shadow/in
 for i in {1..100}; do
   if sudo test -p "$fifo"; then break; fi
+  kill -0 "$child" || exit 1
   sleep .1
 done
 sudo test -p "$fifo"
@@ -41,5 +48,6 @@ grep -Eq '^NoNewPrivs:[[:space:]]+1' /proc/"$pid"/status
   echo 'END 1'
 } | sudo timeout 8 tee "$fifo" >/dev/null
 wait "$child"
+unset child
 grep -F '"matched":1' "$work/summary"
 echo "PASS transient unit CPU, memory, swap, tasks, network isolation and credential"
