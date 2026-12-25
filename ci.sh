@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C.UTF-8 TZ=UTC SOURCE_DATE_EPOCH=1767225600 PYTHONHASHSEED=0
+export REFERENCE=f2adfc2796522078faed182f77b809ff04808d62
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+case "$(uname -m)" in
+  x86_64) arch=x86_64; machine='Advanced Micro Devices X86-64'
+    digest=f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b ;;
+  aarch64) arch=arm64; machine=AArch64
+    digest=2a40114ff137097ea3910351f8859762712af567d5d4387ccf92ed15071da468 ;;
+  *) exit 2 ;;
+esac
+test "$arch" = "${1:-$arch}"
+curl -fsSL --retry 3 "https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-$arch.tar.gz" -o "$work/compiler"
+echo "$digest  $work/compiler" | sha256sum -c -
+tar xzf "$work/compiler" -C "$work"
+curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-csms/tar.gz/$REFERENCE" -o "$work/source"
+echo "8084269858d553c69b8e52e620f75cd820b21e7773f8fcc960be1506364025bb  $work/source" | sha256sum -c -
+mkdir "$work/ref"
+tar xzf "$work/source" -C "$work/ref" --strip-components=1
+export PATH="$work:$PATH"
+{ blood --version; clang --version; ld --version; sha256sum "$work/compiler" "$work/source"; } | tee versions.txt
+for pass in a b; do
+  mkdir "$work/$pass"
+  cp *.blood "$work/$pass/"
+  (cd "$work/$pass" && HOME="$PWD" blood build --release -o "$PWD/replay")
+done
+cmp "$work/a/replay" "$work/b/replay"
+readelf -h "$work/a/replay" | grep -F "$machine"
+cp "$work/a/replay" replay
+PYTHONPATH="$work/ref/src" python3 bench.py ./replay
+sha256sum replay results.json versions.txt > SHA256SUMS

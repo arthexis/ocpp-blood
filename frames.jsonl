@@ -1,0 +1,6 @@
+[2,"01","BootNotification",{"chargePointVendor":"Test","chargePointModel":"P0"}]
+[2,"02","Heartbeat",{}]
+[2,"03","StatusNotification",{"connectorId":1,"status":"Available","errorCode":"NoError","info":"Conexión"}]
+[2,"04","StartTransaction",{"connectorId":1,"idTag":"TEST","meterStart":100,"timestamp":"2026-01-01T00:00:00Z"}]
+[2,"05","MeterValues",{"connectorId":1,"transactionId":1,"meterValue":[{"timestamp":"2026-01-01T00:01:00Z","sampledValue":[{"value":"135","unit":"Wh"},{"value":"72","measurand":"SoC","unit":"Percent"}]}]}]
+[2,"06","StopTransaction",{"transactionId":1,"meterStop":140,"timestamp":"2026-01-01T00:02:00Z"}]

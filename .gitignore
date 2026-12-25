@@ -1,0 +1,6 @@
+.blood/
+replay
+versions.txt
+results.json
+SHA256SUMS
+__pycache__/

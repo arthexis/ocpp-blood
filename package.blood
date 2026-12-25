@@ -1,0 +1,5 @@
+Package {
+    name: "replay"
+    version: "0.1.0"
+    entry: "replay.main"
+}
