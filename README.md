@@ -373,7 +373,7 @@ Neither test applies the systemd cgroup or measures production latency.
 
 ## P6.2 · Bookworm and classic integration
 
-Use the ARM64 artifact named `ocpp-shadow-bookworm` for Debian 12. The
+Use the decrypted ARM64 executable `ocpp-shadow-bookworm` for Debian 12. The
 regular Ubuntu binary targets different system libraries. The workflow
 generates the Blood static library twice on native ARM64 with the pinned
 compiler, then compiles the adapter and links each pass in Debian 12.
@@ -403,3 +403,13 @@ credential, checks effective cgroup v2 limits and a private network
 namespace, then submits an authorization through the live FIFO.
 The service template remains uninstalled. No field accounts, group
 membership, service overrides or customer data are managed by these tests.
+
+The hosted lab uses disposable local identities and the real classic FIFO
+opener. WINDOW lists heartbeat RTT and 2 ms timer overshoot in milliseconds
+as [count, median, p95, max]. These shared-runner loopback observations
+include the client and do not measure field latency. Only the on windows
+require 162 matches (boot, authorization and 160 heartbeats). Stalled and
+lost readers must yield incomplete captures while classic keeps responding.
+The public CI bundle contains CMS ciphertext only for the executable.
+The window certificate is public. Keep the private key outside Git and
+check the plaintext SHA-256 against provenance.txt before any later use.

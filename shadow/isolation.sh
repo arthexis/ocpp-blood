@@ -10,11 +10,20 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
-chmod 755 "$work"
+
 sudo install -m755 "$1" "$executable"
 test -x "$executable"
 findmnt -no TARGET,OPTIONS -T "$executable" | cut -c1-120
 printf 'TEST,example,true\n' > "$work/policy"
+chmod 600 "$work/policy"
+sudo groupadd ocpp-shadow-feed
+sudo useradd -r -M -g ocpp-shadow-feed -s /usr/sbin/nologin ocpp-shadow
+run_trial() {
+  sudo -u "$(id -un)" -g ocpp-shadow-feed env PYTHONPATH="$3" "$2" live_trial.py "$1" "${pid:-0}"
+}
+run_trial off "$2" "$3"
+run_trial absent "$2" "$3"
+for mode in on on full lost; do
 unit=ocpp-shadow-ci-$RANDOM
 props=()
 while IFS= read -r setting; do
@@ -23,7 +32,7 @@ while IFS= read -r setting; do
     *) props+=("--property=$setting") ;;
   esac
 done < shadow/ocpp-blood-shadow.service
-sudo systemd-run --unit="$unit" --wait --collect --pipe --quiet --property=DynamicUser=yes \
+sudo systemd-run --unit="$unit" --wait --collect --pipe --quiet --property=User=ocpp-shadow --property=Group=ocpp-shadow-feed \
   --property="LoadCredential=rfid.csv:$work/policy" "${props[@]}" \
   "$executable" --live > "$work/summary" &
 child=$!
@@ -47,12 +56,19 @@ test "$pid" -gt 1
 test "$(sudo readlink /proc/$pid/ns/net)" != "$(readlink /proc/self/ns/net)"
 grep -Eq '^NoNewPrivs:[[:space:]]+1' /proc/"$pid"/status
 set +x
-{
-  printf 'RFID %s\n' "$(sha256sum "$work/policy" | cut -d' ' -f1)"
-  echo '[1,"LAB",[2,"a","Authorize",{"idTag":"TEST"}],[3,"a",{"idTagInfo":{"status":"Accepted"}}]]'
-  echo 'END 1'
-} | sudo timeout 8 tee "$fifo" >/dev/null
-wait "$child"
+test "$(sudo stat -c %U:%G:%a "$fifo")" = ocpp-shadow:ocpp-shadow-feed:620
+if sudo -u nobody test -w "$fifo"; then exit 1; fi
+if sudo -u ocpp-shadow test -r "$work/policy"; then exit 1; fi
+run_trial "$mode" "$2" "$3"
+if [[ $mode == full ]]; then sudo kill -CONT "$pid"; fi
+if [[ $mode == on ]]; then
+  wait "$child"
+  grep -F '"matched":162' "$work/summary"
+else
+  if wait "$child"; then exit 1; fi
+  test ! -s "$work/summary"
+fi
 unset child
-grep -F '"matched":1' "$work/summary"
-echo "PASS transient unit CPU, memory, swap, tasks, network isolation and credential"
+sudo test ! -e "$fifo"
+done
+run_trial off "$2" "$3"

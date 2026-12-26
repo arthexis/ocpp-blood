@@ -29,21 +29,21 @@ jobs:
             sudo apt-get install -y --no-install-recommends libboost1.83-dev libsqlite3-dev
           fi
       - run: bash ci.sh ${{ matrix.arch }}
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: replay-${{ matrix.arch }}
           if-no-files-found: error
           retention-days: 7
           path: |
-            replay
             results.json
             simulation.json
             versions.txt
             SHA256SUMS
-            ocpp-codec
-            ocpp-server
-            ocpp-shadow
-            ocpp-shadow-bookworm
             bookworm.txt
+            windows.txt
+            provenance.txt
+            shadow.cms
             differential.json
             OCPP-LICENSE
