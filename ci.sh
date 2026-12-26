@@ -59,6 +59,7 @@ done
 cmp "$work/a/server/ocpp-server" "$work/b/server/ocpp-server"
 cmp "$work/a/server/ocpp-shadow" "$work/b/server/ocpp-shadow"
 cp "$work/a/server/ocpp-shadow" .
+if [[ $arch == arm64 ]]; then bash shadow/bookworm.sh "$work"; fi
 readelf -h ocpp-shadow | grep -F "$machine"
 cp "$work/a/server/ocpp-server" .
 readelf -h ocpp-server | grep -F "$machine"
@@ -76,3 +77,25 @@ PYTHONPATH="$work/ref/src:$work/reports/src" "$py" integration_test.py ./ocpp-se
 PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
 PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow
 sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server ocpp-shadow simulation.json > SHA256SUMS
+if [[ $arch == arm64 ]]; then
+  PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow-bookworm
+  sha256sum ocpp-shadow-bookworm bookworm.txt >> SHA256SUMS
+fi
+publisher=b913b9cef637a2c5f6974f560b7b65c8542c6a29
+mkdir "$work/classic"
+curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-csms/tar.gz/$publisher" -o "$work/classic.tgz"
+tar xzf "$work/classic.tgz" -C "$work/classic" --strip-components=1
+shadow=./ocpp-shadow
+if [[ $arch == arm64 ]]; then shadow=./ocpp-shadow-bookworm; fi
+PYTHONPATH="$work/classic/src" "$py" paired_test.py "$shadow"
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then bash shadow/isolation.sh "$shadow" "$py" "$work/classic/src" | tee windows.txt; fi
+if [[ $arch == arm64 && ${GITHUB_ACTIONS:-} == true ]]; then
+  {
+    echo "source=${SOURCE_HEAD} checkout=$(git rev-parse HEAD) classic=$publisher run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+    sha256sum ocpp-shadow-bookworm bookworm.txt windows.txt "$work/classic.tgz"
+    readelf -d ocpp-shadow-bookworm | grep NEEDED
+  } | tee provenance.txt
+  openssl cms -encrypt -binary -aes-256-gcm -in ocpp-shadow-bookworm -outform DER \
+    -out shadow.cms shadow/window.crt
+  sha256sum shadow.cms | tee -a provenance.txt
+fi
