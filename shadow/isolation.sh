@@ -18,8 +18,9 @@ printf 'TEST,example,true\n' > "$work/policy"
 chmod 600 "$work/policy"
 sudo groupadd ocpp-shadow-feed
 sudo useradd -r -M -g ocpp-shadow-feed -s /usr/sbin/nologin ocpp-shadow
+sudo usermod -aG ocpp-shadow-feed "$(id -un)"
 run_trial() {
-  sudo -u "$(id -un)" -g ocpp-shadow-feed env PYTHONPATH="$3" "$2" live_trial.py "$1" "${pid:-0}"
+  sudo runuser -u "$(id -un)" -- env PYTHONPATH="$3" "$2" live_trial.py "$1" "${pid:-0}"
 }
 run_trial off "$2" "$3"
 run_trial absent "$2" "$3"
@@ -57,8 +58,8 @@ test "$(sudo readlink /proc/$pid/ns/net)" != "$(readlink /proc/self/ns/net)"
 grep -Eq '^NoNewPrivs:[[:space:]]+1' /proc/"$pid"/status
 set +x
 test "$(sudo stat -c %U:%G:%a "$fifo")" = ocpp-shadow:ocpp-shadow-feed:620
-if sudo -u nobody test -w "$fifo"; then exit 1; fi
-if sudo -u ocpp-shadow test -r "$work/policy"; then exit 1; fi
+if sudo runuser -u nobody -- test -w "$fifo"; then exit 1; fi
+if sudo runuser -u ocpp-shadow -- test -r "$work/policy"; then exit 1; fi
 run_trial "$mode" "$2" "$3"
 if [[ $mode == full ]]; then sudo kill -CONT "$pid"; fi
 if [[ $mode == on ]]; then
