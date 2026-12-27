@@ -632,3 +632,6 @@ print("Saved-only configuration comparison checked")
 
 from lab_native_v1_test import check as check_native_design
 check_native_design()
+
+from lab_projection_test import check as check_projection
+check_projection()
