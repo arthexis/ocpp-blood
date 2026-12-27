@@ -419,6 +419,14 @@ def explain(db, a):
 
 
 def query(db, a):
+    if a.command in ("rating list", "rating show"):
+        from nominal import show
+        return show(db, a, status)
+    if a.command in ("txn explain", "report"):
+        from observed import explain as explain_transaction, report
+        if a.command == "txn explain":
+            return explain_transaction(db, a, emit)
+        return report(db, a, status, emit)
     if a.command in ("alerts", "faults"):
         return diagnostics(db, a)
     if a.command == "transaction-soc":
@@ -515,8 +523,8 @@ def query(db, a):
     if a.json:
         data.update(status=status(db, exported=True), transactions=projections(db, page),
                     energy=list(energy(page)), configuration_snapshots=[])
-        for c in data["status"]["chargers"]:
-            c["rated_power_w"] = None
+        from nominal import attach
+        attach(data["status"], a.directory)
         return emit(dict(schema="ocpp-csms/export/v1", data=data))
     page_summary(data, "events")
 
@@ -616,7 +624,7 @@ def main(argv, *, fixture=None):
         print("KEY\tACCESS\tVALUE")
         print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
         return 0
-    if path not in ("cp", "cps", "energy", "alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
+    if path not in ("rating list", "rating show", "report", "txn explain", "cp", "cps", "energy", "alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
         parser.error("unsupported by Blood offline CLI")
     sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
     groups = {key: sub.add_mutually_exclusive_group() for key in map(tuple, MATRIX[path]["exclusive"])}
@@ -628,10 +636,15 @@ def main(argv, *, fixture=None):
         if path == "cp" and dest == "charger":
             target.add_argument(dest)
             continue
+        if path == "txn explain" and dest == "transaction_id":
+            target.add_argument(dest, type=int)
+            continue
         if dest == "transaction_id":
             target.add_argument(dest, nargs="?", type=int)
             continue
         extra = {"nargs": 2} if dest == "between" else {}
+        if f["choices"] is not None:
+            extra["choices"] = f["choices"]
         target.add_argument(*f["flags"], **extra, dest=dest, default=f["default"], required=f["required"],
                             **({"action": "store_true"} if f["action"] == "_StoreTrueAction"
                                else {"type": {"int": int, "float": float}.get(f["type"], str)}))
@@ -667,6 +680,8 @@ def main(argv, *, fixture=None):
         with closing(snapshot(a.data_dir)) as db:
             query(db, opts)
     except (ValueError, OSError, sqlite3.Error, OverflowError, KeyError, TypeError) as exc:
+        if path == "txn explain":
+            argparse.ArgumentParser(prog="ocpp-csms txn").error(str(exc))
         parser.error(str(exc))
 
 

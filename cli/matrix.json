@@ -3414,7 +3414,7 @@
    }
   ],
   "help": "usage: ocpp-csms rating list [-h] [--json]\n\noptions:\n  -h, --help  show this help message and exit\n  --json      Output JSON\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms rating list [-h] [--json]\n"
  },
  "rating set": {
@@ -3549,7 +3549,7 @@
    }
   ],
   "help": "usage: ocpp-csms rating show [-h] [--cp CP] [--connector CONNECTOR] [--json]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CP               Charge point ID (optional if exactly one known)\n  --connector CONNECTOR\n                        Connector ID or 'all'; omit for charger default\n  --json                Output JSON\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms rating show [-h] [--cp CP] [--connector CONNECTOR] [--json]\n"
  },
  "reconcile": {
@@ -3706,7 +3706,7 @@
    }
   ],
   "help": "usage: ocpp-csms report [-h] [--since SINCE] [--until UNTIL] [--cp CP]\n                        [--selection {legacy,start,completion,activity}] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --since SINCE         Period start (default: 1d)\n  --until UNTIL         Period end (default: now)\n  --cp CP, --charger CP\n  --selection {legacy,start,completion,activity}\n                        Transaction selector (default: legacy; explicit modes\n                        use UTC [since, until))\n  -j, --json\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms report [-h] [--since SINCE] [--until UNTIL] [--cp CP]\n                        [--selection {legacy,start,completion,activity}] [-j]\n"
  },
  "reserve": {
@@ -5181,7 +5181,7 @@
    }
   ],
   "help": "usage: ocpp-csms txn explain [-h] [--context CONTEXT] [--verbose] [-j]\n                             transaction_id\n\npositional arguments:\n  transaction_id\n\noptions:\n  -h, --help         show this help message and exit\n  --context CONTEXT\n  --verbose\n  -j, --json\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms txn explain [-h] [--context CONTEXT] [--verbose] [-j]\n                             transaction_id\n"
  },
  "txn start": {
