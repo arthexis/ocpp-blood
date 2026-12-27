@@ -31,7 +31,10 @@ for name in hello json; do
     rc=0
     qemu-aarch64 -cpu cortex-a72 -d in_asm -D "$work/trace" "$out" < frames.jsonl > "$work/output" || rc=$?
     echo "A72 $name $mode $rc"
-    if ((rc)); then tail -16 "$work/trace"; fi
+    if ((rc)); then
+      tail -16 "$work/trace"
+      objdump -d "$out" | grep -m2 -E '08e8fe93|88e8fc02' || true
+    fi
     if [[ $mode == generic ]]; then test "$rc" = 0; fi
     if [[ $name-$mode == hello-generic ]]; then grep -Fx ok "$work/output"; fi
   done
@@ -39,3 +42,4 @@ done
 sha256sum frames.jsonl
 wc -l frames.jsonl
 python3 lab/compare.py
+bash lab/check-a72.sh
