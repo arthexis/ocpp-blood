@@ -2,6 +2,7 @@
 """Offline CLI for sealed Blood snapshots. No service or network integration."""
 import argparse
 import time
+from config_evidence import configuration_history
 from diagnostics import diagnostics
 from datetime import timedelta
 from itertools import groupby
@@ -483,7 +484,10 @@ def query(db, a):
                 print("  No discrepancies found in checks performed (not a guarantee of charger health).")
         return
     if a.config_history:
-        unsupported()
+        data = configuration_history(db, a.after, a.limit)
+        if a.json:
+            return emit(dict(schema="ocpp-csms/config-snapshots/v1", data=data))
+        return page_summary(data, "configuration_snapshots")
     if a.after < 0:
         raise ValueError("--after must be zero or greater")
     rows = db.execute("SELECT * FROM events WHERE id>? ORDER BY id LIMIT ?",
@@ -498,8 +502,13 @@ def query(db, a):
         for c in data["status"]["chargers"]:
             c["rated_power_w"] = None
         return emit(dict(schema="ocpp-csms/export/v1", data=data))
+    page_summary(data, "events")
+
+
+def page_summary(data, key):
+    cursor = data["cursor"]
     print("Source:", data["source_id"])
-    print("Records:", len(data["events"]))
+    print("Records:", len(data[key]))
     print(f"Cursor: {a.after} -> {cursor['next']}")
     print("More:", "yes" if cursor["more"] else "no")
 
@@ -619,7 +628,7 @@ def main(argv, *, fixture=None):
         if not a.data_dir:
             raise ValueError("--data-dir must name a private offline Blood snapshot")
         opts.directory = a.data_dir
-        if path in ("events", "alerts", "export"):
+        if path in ("events", "alerts", "export") and not getattr(opts, "config_history", False):
             opts.duration = None
             if path in ("events", "alerts") and opts.limit is not None:
                 token = opts.limit.strip()
