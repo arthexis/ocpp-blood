@@ -731,7 +731,7 @@
    }
   ],
   "help": "usage: ocpp-csms cp [-h] [-j] charger\n\npositional arguments:\n  charger     Charge point ID\n\noptions:\n  -h, --help  show this help message and exit\n  -j, --json  Print machine-readable charge point status\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms cp [-h] [-j] charger\n"
  },
  "cps": {
@@ -780,7 +780,7 @@
    }
   ],
   "help": "usage: ocpp-csms cps [-h] [--charging] [-j]\n\noptions:\n  -h, --help  show this help message and exit\n  --charging  Show only charge points with active transactions\n  -j, --json  Print machine-readable charge point status\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms cps [-h] [--charging] [-j]\n"
  },
  "data": {
@@ -1789,7 +1789,7 @@
    }
   ],
   "help": "usage: ocpp-csms energy [-h] [--cp CHARGER] [-c CONNECTOR] [--since SINCE]\n                        [--until UNTIL] [-L] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  -c CONNECTOR, --connector CONNECTOR\n                        Filter by connector ID\n  --since SINCE         ISO-8601 lower sample timestamp bound\n  --until UNTIL         ISO-8601 upper sample timestamp bound\n  -L, --local-time      Display sample timestamps in the host local timezone\n  -j, --json            Print the stable machine-readable energy contract\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms energy [-h] [--cp CHARGER] [-c CONNECTOR] [--since SINCE]\n                        [--until UNTIL] [-L] [-j]\n"
  },
  "events": {
@@ -2381,7 +2381,7 @@
    {
     "action": "_StoreAction",
     "choices": null,
-    "default": 8.0,
+    "default": 8,
     "dest": "timeout",
     "flags": [
      "--timeout"
@@ -2817,7 +2817,7 @@
    {
     "action": "_StoreAction",
     "choices": null,
-    "default": 8.0,
+    "default": 8,
     "dest": "timeout",
     "flags": [
      "--timeout"

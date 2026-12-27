@@ -429,7 +429,12 @@ def query(db, a):
         return transactions(db, a, render)
     if a.command == "events":
         return events(db, a)
-    if a.command == "status":
+    if a.command == "energy":
+        from energy_view import show
+        return show(db, a, emit)
+    if a.command in ("status", "cp", "cps"):
+        a.charger = getattr(a, "charger", None)
+        a.charging = getattr(a, "charging", False)
         if not a.json:
             return print_status(status(db, a.charger, a.charging), a)
         return emit(dict(schema="ocpp-csms/status/v1", data=status(db, a.charger, a.charging)))
@@ -611,7 +616,7 @@ def main(argv, *, fixture=None):
         print("KEY\tACCESS\tVALUE")
         print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
         return 0
-    if path not in ("alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
+    if path not in ("cp", "cps", "energy", "alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
         parser.error("unsupported by Blood offline CLI")
     sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
     groups = {key: sub.add_mutually_exclusive_group() for key in map(tuple, MATRIX[path]["exclusive"])}
@@ -620,6 +625,9 @@ def main(argv, *, fixture=None):
         if dest == "help":
             continue
         target = next((group for keys, group in groups.items() if dest in keys), sub)
+        if path == "cp" and dest == "charger":
+            target.add_argument(dest)
+            continue
         if dest == "transaction_id":
             target.add_argument(dest, nargs="?", type=int)
             continue

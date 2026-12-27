@@ -57,6 +57,8 @@ def print_status(data, a):
     lines = ["CSMS: stopped", "Started: -", "Database: ok", "Schema (code): 2", "Schema (database): 2",
              "JSON archive: missing", "RFID authorization: offline-unknown (invalid)",
              f"Data dir: {a.directory}", ""]
+    if a.command == "cps":
+        lines = []
     if not chargers:
         return output(lines + ["No chargers recorded."])
     columns = sorted({x["id"] for c in chargers for x in c["connectors"]})
@@ -68,7 +70,9 @@ def print_status(data, a):
         return (f"{name:<{width}} {connected:<10} " +
                 "  ".join(f"{v:<{w}}" for v, w in zip(cells, widths)) + "  " + last)
 
-    lines.extend(("Chargers:", line("ID", "Connected", headers, "Last seen")))
+    if a.command != "cps":
+        lines.append("Chargers:")
+    lines.append(line("ID", "Connected", headers, "Last seen"))
     for c in chargers:
         states = {x["id"]: state(x) for x in c["connectors"]}
         lines.append(line(c["id"], "no", [states.get(i, "-") for i in columns] or [state(c)], seen(c)))

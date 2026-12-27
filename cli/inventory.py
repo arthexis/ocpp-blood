@@ -28,6 +28,7 @@ def inventory(parser, path):
                         support={"": "help", "help": "help", "status": "snapshot",
                                  "explain": "bounded", "transaction-soc": "bounded",
                                  "alerts": "bounded", "faults": "bounded",
+                                 "cp": "bounded", "cps": "bounded", "energy": "bounded",
                                  "txn": "bounded", "reconcile": "bounded",
                                  "inspect": "offline", "events": "bounded", "export": "page",
                                  "close-idle-session": "simulation only",

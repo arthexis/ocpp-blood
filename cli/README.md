@@ -1,4 +1,4 @@
-# Offline command compatibility v10 (partial, #14)
+# Offline command compatibility v11 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -22,6 +22,8 @@ no control socket, installation, or automatic Discover.
 |---|---|---|
 |help, -h, --help|0, reference text, width 80|Static help, normalized home, no general option abbreviation|
 |--version|2, unrecognized. Package version 0.1.0|No invented version verb|
+|cp, cps|Human charger detail/list, status/v1 JSON and charging filter|Same offline storage and policy differences as status|
+|energy|Completed meter deltas, power freshness and normalized series, text or energy/v1|Up to 1000 scoped meter events, completed rows and returned samples each. No live query|
 |status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live or transaction inference. Latest accepted connector notifications only. Human table and per-charger detail, with private snapshot path and explicit unknown policy|
 |inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Offline transaction evidence. Live/deep and warnings unverified|
 |events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. Compact adjacent meter requests show no inferred responses. No unlimited output|
