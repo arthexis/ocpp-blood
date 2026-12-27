@@ -59,6 +59,13 @@ done
 cmp "$work/a/server/ocpp-server" "$work/b/server/ocpp-server"
 cmp "$work/a/server/ocpp-shadow" "$work/b/server/ocpp-shadow"
 cp "$work/a/server/ocpp-shadow" .
+if [[ $arch == arm64 ]]; then
+  # Reconstruct the old default-targeted archive separately for the negative control.
+  mkdir "$work/default"
+  cp "$work/a/server/"*.blood "$work/default/"
+  (cd "$work/default" && unset BLOOD_CPU && HOME="$PWD" blood build codec --release --emit staticlib --emit-header server.h -o server.a)
+  bash shadow/bookworm.sh "$work"
+fi
 readelf -h ocpp-shadow | grep -F "$machine"
 cp "$work/a/server/ocpp-server" .
 readelf -h ocpp-server | grep -F "$machine"
@@ -68,12 +75,49 @@ g++ -std=c++20 -O1 -pthread -DOCPP_FAULT_TESTS "$work/a/server/websocket.o" serv
     "$work/a/server/server.a" -ldl -lsqlite3 -o "$work/crash-test"
 PYTHONPATH="$work/ref/src" "$py" ledger_test.py ./ocpp-server "$work/crash-test"
 PYTHONPATH="$work/ref/src" "$py" policy_test.py ./ocpp-server
-"$py" simulation_failure_test.py ./ocpp-server
 reports=69677688501060148ae785dd80e66af04f44be7f
 mkdir "$work/reports"
 curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-reports/tar.gz/$reports" -o "$work/reports.tar.gz"
 tar xzf "$work/reports.tar.gz" -C "$work/reports" --strip-components=1
 PYTHONPATH="$work/ref/src:$work/reports/src" "$py" integration_test.py ./ocpp-server
-PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  "$py" simulation_failure_test.py ./ocpp-server failure-lab
+  PYTHONPATH="$work/ref/src" bash p6-lab.sh rehearsal "$py" "$PWD/simulation.json"
+  "$py" - <<'PY'
+import json, os
+from pathlib import Path
+out = Path("simulation.json")
+r = json.loads(out.read_text())
+assert r["status"] == "passed" and r["recovered_acknowledged_meter"]
+assert 65 <= r["soak"]["continuous_seconds"] and not r["soak"]["endurance_168h"]
+assert len(r["trials"]) == 4 and r["soak"]["chargers"] == 4
+assert out.samefile("simulation.json.run/receipt.json") and not out.stat().st_mode & 0o077
+print("PASS private success receipt and 65 s rehearsal")
+PY
+else
+  PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
+fi
 PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow
 sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server ocpp-shadow simulation.json > SHA256SUMS
+if [[ $arch == arm64 ]]; then
+  PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow-bookworm
+  sha256sum ocpp-shadow-bookworm bookworm.txt >> SHA256SUMS
+fi
+publisher=b913b9cef637a2c5f6974f560b7b65c8542c6a29
+mkdir "$work/classic"
+curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-csms/tar.gz/$publisher" -o "$work/classic.tgz"
+tar xzf "$work/classic.tgz" -C "$work/classic" --strip-components=1
+shadow=./ocpp-shadow
+if [[ $arch == arm64 ]]; then shadow=./ocpp-shadow-bookworm; fi
+PYTHONPATH="$work/classic/src" "$py" paired_test.py "$shadow"
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then bash shadow/isolation.sh "$shadow" "$py" "$work/classic/src" | tee windows.txt; fi
+if [[ $arch == arm64 && ${GITHUB_ACTIONS:-} == true ]]; then
+  {
+    echo "source=${SOURCE_HEAD} checkout=$(git rev-parse HEAD) classic=$publisher run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+    sha256sum ocpp-shadow-bookworm bookworm.txt windows.txt "$work/classic.tgz"
+    readelf -d ocpp-shadow-bookworm | grep NEEDED
+  } | tee provenance.txt
+  openssl cms -encrypt -binary -aes-256-gcm -in ocpp-shadow-bookworm -outform DER \
+    -out shadow.cms shadow/window.crt
+  sha256sum shadow.cms | tee -a provenance.txt
+fi

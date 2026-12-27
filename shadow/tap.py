@@ -19,16 +19,6 @@ class Feed:
         self.limit = min(4096, os.fpathconf(fd, "PC_PIPE_BUF"))
         self.sent = self.dropped = self.skipped = 0
 
-    @classmethod
-    def open_live(cls):
-        fd = os.open("/run/ocpp-blood-shadow/in", os.O_WRONLY | os.O_NONBLOCK |
-                     os.O_NOFOLLOW | os.O_CLOEXEC)
-        try:
-            return cls(fd)
-        except Exception:
-            os.close(fd)
-            raise
-
     def finish(self):
         try:
             if self.dropped or not self.sent:

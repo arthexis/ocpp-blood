@@ -5,6 +5,7 @@ Description=One bounded OCPP Blood shadow comparison window
 Type=exec
 User=ocpp-shadow
 Group=ocpp-shadow-feed
+LoadCredential=rfid.csv:/etc/ocpp-blood-shadow/rfid.csv
 ExecStart=/opt/ocpp-blood-shadow/ocpp-shadow --live
 RuntimeDirectory=ocpp-blood-shadow
 RuntimeDirectoryMode=0710

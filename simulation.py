@@ -6,6 +6,7 @@ import json
 from contextlib import AsyncExitStack
 import os
 import platform
+import signal
 import sqlite3
 import sys
 import time
@@ -18,7 +19,9 @@ import websockets
 BOOT, HEART, STATUS, START, METER, STOP = map(
     json.loads, Path("frames.jsonl").read_text().splitlines()
 )
-clock = time.monotonic
+def clock():
+    # Include suspend time so a sleeping host cannot hide a traffic gap.
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
 
 
 def check(ok, message):
@@ -40,7 +43,7 @@ def cpu_seconds(start, end):
 
 
 @asynccontextmanager
-async def service(binary, root, python=False):
+async def service(binary, root, python=False, expect_kill=False):
     db = root / "lab.db"
     cmd = ([sys.executable, "reference_server.py", str(root)] if python
            else [binary, "--db", str(db)])
@@ -60,7 +63,10 @@ async def service(binary, root, python=False):
 
         drain = asyncio.create_task(discard())
         yield f"ws://127.0.0.1:{int(banner[1])}", db, proc.pid, ready
-        check(proc.returncode is None, "server exited")
+        if expect_kill:
+            check(await asyncio.wait_for(proc.wait(), 5) == -signal.SIGKILL, "expected SIGKILL")
+        else:
+            check(proc.returncode is None, "server exited")
     finally:
         if proc.returncode is None:
             proc.kill()
@@ -117,10 +123,14 @@ def verify(db, stations, meters, python=False, retries=0):
 
 
 async def benchmark(binary, root, python):
+    replies = []
     async with service(binary, root, python) as (url, db, pid, startup):
         async with connect(url, "LAB") as ws:
-            await call(ws, BOOT, "b")
-            tx = (await call(ws, START, "s"))["transactionId"]
+            boot = await call(ws, BOOT, "b")
+            datetime.fromisoformat(boot.pop("currentTime"))
+            start_reply = await call(ws, START, "s")
+            tx = start_reply.pop("transactionId")
+            replies.extend([boot, start_reply])
             for i in range(10):
                 await call(ws, METER, f"warm{i}", transactionId=tx)
             idle = metrics(pid)
@@ -128,22 +138,26 @@ async def benchmark(binary, root, python):
             start = metrics(pid)
             times = []
             before = clock()
-            for i in range(240):
+            for i in range(1200):
                 t = clock()
-                await call(ws, METER, i, transactionId=tx)
+                ack = await call(ws, METER, i, transactionId=tx)
                 times.append((clock() - t) * 1000)
+                replies.append(ack)
             elapsed = clock() - before
             end = metrics(pid)
-            await call(ws, STOP, "end", transactionId=tx)
-    verify(db, {"LAB": tx}, 250, python)
+            replies.append(await call(ws, STOP, "end", transactionId=tx))
+    verify(db, {"LAB": tx}, 1210, python)
     times.sort()
     return dict(engine="python" if python else "blood", startup_ms=startup,
+                normalized_reply_sha256=hashlib.sha256(json.dumps(
+                    replies, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+                cpu_ticks=end["cpu_ticks"]-start["cpu_ticks"],
                 warm_rss_bytes=start["rss_bytes"], idle_cpu_seconds=cpu_seconds(idle, start),
                 idle_write_bytes=start["write_bytes"] - idle["write_bytes"],
                 cpu_us_message=cpu_seconds(start, end)*1e6/len(times),
                 write_bytes=end["write_bytes"] - start["write_bytes"],
-                messages_s=len(times)/elapsed, p50_ms=times[119], p95_ms=times[227],
-                p99_ms=times[237], messages=len(times))
+                messages_s=len(times)/elapsed, p50_ms=times[599], p95_ms=times[1139],
+                p99_ms=times[1187], messages=len(times))
 
 
 async def faults(binary, root):
@@ -159,12 +173,19 @@ async def faults(binary, root):
                         await asyncio.sleep(.01)
             ws.transport.abort()
             await asyncio.wait_for(ws.wait_closed(), 3)
-    async with service(binary, root) as (url, db, _, _):
+    async with service(binary, root, expect_kill=True) as (url, db, pid, _):
         async with connect(url, "LOSS") as ws:
             await call(ws, BOOT, "boot")
             tx = (await call(ws, START, "retry"))["transactionId"]
+            await call(ws, METER, "durable", transactionId=tx)
+            # SIGKILL after the meter ACK, before a clean WebSocket close.
+            os.kill(pid, signal.SIGKILL)
+            await asyncio.wait_for(ws.wait_closed(), 5)
+    async with service(binary, root) as (url, db, _, _):
+        async with connect(url, "LOSS") as ws:
+            await call(ws, BOOT, "recover")
             await call(ws, STOP, "stop", transactionId=tx)
-    verify(db, {"LOSS": tx}, 0, retries=1)
+    verify(db, {"LOSS": tx}, 1, retries=1)
 
 
 async def soak(binary, root, seconds):
@@ -205,7 +226,7 @@ async def soak(binary, root, seconds):
                 await call(ws, STOP, "stop", transactionId=stations[cp], meterStop=100+samples,
                            timestamp=datetime.now(UTC).isoformat())
     verify(db, stations, samples)
-    return dict(continuous_seconds=elapsed, endurance_168h=elapsed >= 604800,
+    return dict(continuous_seconds=elapsed, endurance_168h=seconds >= 604800 and elapsed >= 604800,
                 chargers=len(peers), samples_per_station=samples, peak_sampled_rss=peak,
                 first=first, last=current)
 
@@ -213,21 +234,36 @@ async def soak(binary, root, seconds):
 def publish(output, root, result, status):
     result.update(status=status, finished_utc=datetime.now(UTC).isoformat())
     receipt = root / "receipt.json"
-    receipt.write_text(json.dumps(result, indent=2) + "\n")
+    with receipt.open("x") as stream:
+        json.dump(result, stream, indent=2)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
     # Atomic, no overwrite. The run directory is a sibling on the same filesystem.
     os.link(receipt, output)
+    for directory in (root, root.parent):
+        fd = os.open(directory, os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
 
 
 async def main(args):
+    os.umask(0o077)
+    task = asyncio.current_task()
+    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel, "SIGTERM")
     binary = args.binary.resolve()
-    result = dict(arch=platform.machine(), sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-                  binary_bytes=binary.stat().st_size, reference=os.getenv("REFERENCE"),
+    result = dict(arch=platform.machine(), source=os.getenv("SOURCE_HEAD"),
+                  frames_sha256=hashlib.sha256(Path("frames.jsonl").read_bytes()).hexdigest(), reference=os.getenv("REFERENCE"),
                   ticks_s=os.sysconf("SC_CLK_TCK"), trials=[])
     root = args.output.absolute().with_name(args.output.name + ".run")
     root.mkdir(mode=0o700)
     result.update(started_utc=datetime.now(UTC).isoformat(), requested_seconds=args.seconds,
                   run_dir=root.name, phase="setup")
     try:
+        result.update(sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+                      binary_bytes=binary.stat().st_size)
         if args.seconds >= 604800 and os.getenv("GITHUB_ACTIONS") == "true":
             raise RuntimeError("weekly endurance requires a dedicated isolated host")
         if args.compare:
@@ -236,9 +272,12 @@ async def main(args):
                 folder = root / str(i)
                 folder.mkdir()
                 result["trials"].append(await benchmark(binary, folder, python))
+            check(len({t["normalized_reply_sha256"] for t in result["trials"]}) == 1,
+                  "normalized benchmark reply mismatch")
         result["phase"] = "faults"
         await faults(binary, root)
         result["phase"] = "soak"
+        result["recovered_acknowledged_meter"] = True
         folder = root / "soak"
         folder.mkdir()
         result["soak"] = await soak(binary, folder, args.seconds)

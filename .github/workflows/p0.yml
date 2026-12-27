@@ -29,8 +29,21 @@ jobs:
             sudo apt-get install -y --no-install-recommends libboost1.83-dev libsqlite3-dev
           fi
       - run: bash ci.sh ${{ matrix.arch }}
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Seal synthetic ledgers and failure receipts
+        if: always() && hashFiles('failure-lab/**/*.json', 'simulation.json.run/**') != ''
+        run: |
+          set -euo pipefail
+          evidence=()
+          for d in failure-lab simulation.json.run; do
+            if [[ -d $d ]]; then evidence+=("$d"); fi
+          done
+          tar czf - "${evidence[@]}" | openssl cms -encrypt -binary -aes-256-gcm \
+            -outform DER -out p6.cms shadow/window.crt
+          sha256sum p6.cms
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always() && hashFiles('simulation.json') != ''
+        if: always()
         with:
           name: replay-${{ matrix.arch }}
           if-no-files-found: error
@@ -38,9 +51,12 @@ jobs:
           path: |
             results.json
             simulation.json
-            simulation.json.run/**
+            p6.cms
             versions.txt
             SHA256SUMS
+            bookworm.txt
+            windows.txt
+            provenance.txt
+            shadow.cms
             differential.json
             OCPP-LICENSE
-            !ocpp-*

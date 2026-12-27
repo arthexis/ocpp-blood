@@ -272,11 +272,16 @@ service registration, host provisioning or deployment.
 ## P6 · Simulation and endurance
 
 Run from this directory with Linux, Python 3.12 and the pinned requirements.
-Use a dedicated isolated machine with sufficient persistent disk space.
+Use a dedicated isolated machine with persistent local disk space.
 No external endpoints, credentials or real charger data are needed.
 
 ```sh
-python3 simulation.py ./ocpp-server --seconds 604800 --output week.json > progress.jsonl
+# Separate approval and a dedicated disposable host required for a week.
+# Run under a persistent terminal on the host, as a non-root lab account.
+umask 077
+mkdir -m700 /path/to/new-run
+bash p6-lab.sh week /absolute/venv/bin/python /path/to/new-run/week.json \
+  > /path/to/new-run/progress.log 2>&1
 ```
 
 The harness first aborts a connection after an independently verified commit
@@ -286,22 +291,42 @@ with four loopback chargers and one meter reading per station roughly every
 five seconds. A missed reply, 15-second traffic gap, disconnect, unexpected
 process exit or final integrity, projection or evidence count failure fails
 the run. Progress records sample RSS, CPU, file descriptors and writes.
-Use a fresh output name on a local filesystem supporting hard links.
-The private sibling directory week.json.run retains all synthetic ledgers,
-including soak/lab.db and any WAL and SHM files. Preserve it as a unit.
-After setup, normal completion and caught failures publish a terminal JSON
-receipt at week.json with status passed or failed, phase and duration request.
-A failed run exits nonzero. A hard kill, storage failure or host loss can
-prevent publication. Missing receipt means incomplete. Neither path is reused.
-Archive and clean up retained data manually after review. Weekly runs are
-refused in Actions. The four-second failure regression alters only synthetic
-meter evidence at stop and verifies the failure receipt and surviving ledger. Only a successful uninterrupted week counts.
-CI runs a 12-second smoke test. Separate runs cannot be added together.
+Use a fresh output name. Only a successful uninterrupted week counts.
+CI runs a 65-second rehearsal and separate short CLI fault tests. Never
+add runs. A week cannot run in Actions. Local ci.sh retains the 12 s smoke.
+
+Use a spare, non-production Linux systemd host with cgroup v2, stable
+power, suspend disabled, no charger access and a dedicated filesystem.
+Use the reviewed checkout, pinned venv and its verified ocpp-server.
+Record source, host, versions and SHA-256. Budget for about 484,000
+meter rows plus indexes, WAL, SQLite temporary space and logs. Measure
+growth on the target filesystem during rehearsal and allow headroom.
+Check space and the minute progress log from outside the unit. Stop the
+printed unit on low space, stalled traffic or memory pressure. The transient
+unit has private loopback, one core quota, 1 GiB memory, 64 tasks, no
+restart and a 169-hour hard limit including setup and verification.
+Use an existing machine with no recurring allocation. A remote terminal
+disconnect must not break the log pipes (use tmux). Keep host uptime
+and systemd journal evidence. No unattended cloud provisioning.
+
+The private sibling week.json.run retains each DB and SQLite sidecars.
+After the process stops, archive the directory intact with logs and
+hashes under owner-only access, including on failure. Terminal JSON is
+hard-linked from receipt.json without replacement. Require passed,
+requested_seconds=604800 and soak.endurance_168h=true, plus clean unit
+exit and external review. SIGTERM attempts orderly failure publication.
+Host loss, SIGKILL or full disk can leave an incomplete directory without
+a receipt. Missing or failed receipts cannot count. Never resume or reuse.
+CI seals synthetic ledgers with the existing window certificate for seven
+days. Keep its private key separate. Weekly retention is host-local.
 
 CI also passes `--compare` with the pinned CSMS source on PYTHONPATH.
 Two trials per engine in ABBA order each use a new ledger, one charger,
-10 warmup and 240 sequential MeterValues requests. The Python adapter
+10 warmup and 1,200 sequential MeterValues requests. The Python adapter
 uses real ChargePointSession handlers and EventStore over WebSockets.
+Compare response digests after removing boot time and the allocated
+transaction ID. Check ownership and transaction counts separately.
+Repeat the acknowledged meter recovery test after a forced SIGKILL.
 The simulator is outside measured server processes. Each trial verifies
 the final transaction and inbound evidence after process termination.
 
@@ -346,12 +371,12 @@ not compare Reports calculations or prove a charger executed a command.
 
 ### Optional live adapter (uninstalled)
 
-`shadow/tap.py` is a single-writer adapter. The integration example in
+`shadow/tap.py` is a synthetic pipe fixture. The integration example in
 `shadow_test.py` wraps a classic connection and routes inbound calls through
 Mirror. Actual replies go to the charger before copying. The mirror is
 best effort and uses nonblocking atomic pipe writes of at most 4096 bytes.
 A failed write or oversized frame invalidates the window. The host must
-continue normally if Feed.open_live fails, call finish once at the end
+continue normally if the reader is absent, call finish once at the end
 and check both producer counters and consumer exit. Only successful
 paired traffic is observed. No inference about unobserved traffic.
 `--pipe` requires a final END record with the exact producer count.
@@ -364,7 +389,7 @@ the approved writer. The service creates a private one-writer FIFO and
 unlinks the name on connection. It needs no production database access.
 A 15-minute timeout, 5% CPU quota, 16 MiB memory high watermark, 32 MiB
 hard cap, no swap and low scheduling priority bound the consumer. Live
-mode currently uses permissive RFID. The limits do not cover classic-side
+mode requires a verified RFID credential. The limits do not cover classic-side
 copy overhead. The unit and adapter are not installed by install.sh.
 
 Before considering a production host, validate these controls on staging,
@@ -379,3 +404,46 @@ window. For the latter it checks the process RSS high-water mark from
 Linux /proc/self/status against 32 MiB. CPU time includes initialization.
 The independent publisher microbenchmark drains the pipe between writes.
 Neither test applies the systemd cgroup or measures production latency.
+
+## P6.2 · Bookworm and classic integration
+
+Use the decrypted ARM64 executable `ocpp-shadow-bookworm` for Debian 12. The
+regular Ubuntu binary targets different system libraries. The workflow
+generates the Blood static library twice on native ARM64 with the pinned
+compiler, then compiles the adapter and links each pass in Debian 12.
+It pins the container digest, compares the installed package inventory
+with `shadow/bookworm-arm64.lock`, checks byte equality, runs a smoke
+test in Bookworm, checks GLIBC, GLIBCXX and OpenSSL symbol requirements
+and publishes package and ABI evidence in bookworm.txt. The build uses
+Debian mirrors. If package versions change, review the lock and rebuild
+both passes before accepting an update. Required runtime libraries include
+libsqlite3-0, libstdc++6 and libssl3. The compiler and Python are CI tools.
+
+Live input uses the optional publisher in arthexis/ocpp-csms#446.
+The one selected connection writes a SHA-256 header for the exact bytes
+of its validated rfid.csv. The shadow loads an independent systemd
+credential from /etc/ocpp-blood-shadow/rfid.csv, verifies the digest
+and parses that snapshot once. Never put real policy files in Git.
+Absent, malformed or mismatched policy invalidates live capture. Classic
+stops copying on policy identity changes. A missing allowlist cannot
+enable implicit allow-all in live mode. The producer stops after ten
+minutes, on disconnect or at its pair limit. Check both sides' outcomes.
+The offline `--paired /absolute/path` mode exercises this same format.
+The legacy fixture and `--pipe` are limited to synthetic tests.
+
+Hosted CI tests the paired repositories on loopback. In a separate
+transient unit it uses a temporary dynamic account and synthetic
+credential, checks effective cgroup v2 limits and a private network
+namespace, then submits an authorization through the live FIFO.
+The service template remains uninstalled. No field accounts, group
+membership, service overrides or customer data are managed by these tests.
+
+The hosted lab uses disposable local identities and the real classic FIFO
+opener. WINDOW lists heartbeat RTT and 2 ms timer overshoot in milliseconds
+as [count, median, p95, max]. These shared-runner loopback observations
+include the client and do not measure field latency. Only the on windows
+require 162 matches (boot, authorization and 160 heartbeats). Stalled and
+lost readers must yield incomplete captures while classic keeps responding.
+The public CI bundle contains CMS ciphertext only for the executable.
+The window certificate is public. Keep the private key outside Git and
+check the plaintext SHA-256 against provenance.txt before any later use.

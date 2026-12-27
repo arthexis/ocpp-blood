@@ -1,6 +1,8 @@
 // Built only into ocpp-shadow. No WebSocket, operator commands or disk ledger.
 #include "server.h"
 #include <iostream>
+#include <cstdlib>
+bool freeze_policy(const string&, const string&);
 #include <map>
 #include <fstream>
 #include <ctime>
@@ -116,8 +118,9 @@ void replay(const string& line) {
 int main(int argc, char** argv) {
     bool live = argc==2 && string(argv[1])=="--live";
     bool pipe = argc==2 && string(argv[1])=="--pipe";
-    if (!live && !pipe && argc!=1 && !(argc==3 && string(argv[1])=="--rfid" && argv[2][0]=='/')) return 2;
-    if (argc==3) configure_rfid(argv[2],true);
+    bool paired = argc==3 && string(argv[1])=="--paired" && argv[2][0]=='/';
+    if (!paired && !live && !pipe && argc!=1 && !(argc==3 && string(argv[1])=="--rfid" && argv[2][0]=='/')) return 2;
+    if (argc==3 && !paired) configure_rfid(argv[2],true);
     try {
         if (live) {
             constexpr auto path = "/run/ocpp-blood-shadow/in";
@@ -126,6 +129,15 @@ int main(int argc, char** argv) {
             require(fd>=0 && dup2(fd,STDIN_FILENO)>=0);
             if (fd!=STDIN_FILENO) close(fd);
             require(unlink(path)==0);
+        }
+        if (live || paired) {
+            const char* dir = std::getenv("CREDENTIALS_DIRECTORY");
+            require(paired || (dir && dir[0]=='/'));
+            string path = paired ? string(argv[2]) : string(dir)+"/rfid.csv";
+            char header[80];
+            require(bool(std::cin.getline(header,sizeof header)) && std::cin.gcount()==70);
+            require(freeze_policy(path,header));
+            pipe = true;
         }
         sqlite3* memory = nullptr;
         require(sqlite3_open(":memory:",&memory)==SQLITE_OK);

@@ -3,7 +3,7 @@ import json
 import sqlite3
 import subprocess
 import sys
-import tempfile
+import os
 import time
 from contextlib import closing
 from pathlib import Path
@@ -49,6 +49,32 @@ def test(root):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    with tempfile.TemporaryDirectory() as directory:
-        test(Path(directory))
+    root = Path(sys.argv[2]).resolve()
+    root.mkdir(mode=0o700)
+    test(root)
+    output = root / "blocked.json"
+    cmd = [sys.executable, "simulation.py", sys.argv[1], "--seconds", "604800",
+           "--output", str(output)]
+    blocked = subprocess.run(cmd, env=dict(os.environ, GITHUB_ACTIONS="true"),
+                             capture_output=True, timeout=4)
+    assert blocked.returncode and "dedicated isolated host" in json.loads(output.read_text())["error"]
+    output = root / "interrupt.json"
+    cmd[-3:] = ["30", "--output", str(output)]
+    with subprocess.Popen(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        try:
+            deadline = time.monotonic() + 15
+            while not (root / "interrupt.json.run/soak/lab.db").exists():
+                assert proc.poll() is None and time.monotonic() < deadline
+                time.sleep(.05)
+            time.sleep(.4)
+            proc.terminate()
+            proc.communicate(timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    result = json.loads(output.read_text())
+    assert proc.returncode and result["status"] == "failed" and result["phase"] == "soak"
+    assert result["error_type"] == "CancelledError" and result["error"] == "SIGTERM"
+    assert output.stat().st_mode & 0o077 == 0
+    print("PASS SIGTERM, private output and Actions guard")
     print("PASS late failure, retained ledger, terminal receipt and reuse rejection")
