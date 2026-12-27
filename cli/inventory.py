@@ -27,7 +27,7 @@ def inventory(parser, path):
                         fields=fields, exclusive=groups,
                         support={"": "help", "help": "help", "status": "snapshot",
                                  "inspect": "offline", "events": "bounded", "export": "page",
-                                 "reset": "simulation only"}.get(path, "help only"))
+                                 "reset": "simulation only", "config": "simulation only"}.get(path, "help only"))
 
 
 inventory(root, "")

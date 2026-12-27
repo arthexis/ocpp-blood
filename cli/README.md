@@ -24,10 +24,11 @@ no control socket, installation, automatic Discover or MCP entry point.
 |--version|2, unrecognized. Package version 0.1.0|No invented version verb|
 |status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live, RFID, transaction or connector inference. Human output blocked|
 |inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Only history without reconciliation inputs. Live/deep and warnings unverified|
-|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, only/exclude, count|Inbound only. Human empty case only. No duration, time window, multiple txn, follow, raw or unlimited|
+|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, only/exclude, count|Inbound only. Human empty and simple boot or heartbeat cases. No duration, time window, multiple txn, follow, raw or unlimited|
 |export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time and cursor validity. JSON limited by status projection. No config history|
 |reset|Public CLI exits 2. In-process fixture compares Soft/Hard request, Accepted 0, rejection, timeout, denied or unconfirmed 1|No production authorization or transport. No retry. No MCP parity claim|
-|All others including config and service verbs|Help only|Need independent fixtures for each output, authorization and failure path|
+|config|Fixture-only HeartbeatInterval read checks request and tabular output|No writes, secret keys or control transport|
+|All others including service verbs|Help only|Need independent fixtures for each output, authorization and failure path|
 
 Read commands reject invalid arguments with code 2. Blood caps pages at
 1000 and filters at 32 fragments. Unsupported projections fail explicitly.

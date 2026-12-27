@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as work:
     db.close()
     original = file.read_bytes()
     for args in ("help events", "status --help", "inspect --offline --cp SIM",
-                 "events --only none", "events -j", "events --cp SIM -n 1 -j",
+                 "events", "events --only none", "events -j", "events --cp SIM -n 1 -j",
                  "events --exclude boot -j", "status -j", "status --charging -j",
                  "inspect --all --offline -j", "export --limit 1 -j", "export --after 1 -j"):
         left, right = run(classic, args), run(blood, args)
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as work:
     for args in ("--version", "events --raw", "events -n 0", "export --after -1",
                  "inspect --offline --timeout 121", "inspect --cp SIM --all --offline"):
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
-    for args in ("events --follow", "reset --cp SIM", "serve", "inspect --deep",
+    for args in ("config --cp SIM HeartbeatInterval", "events --follow", "reset --cp SIM", "serve", "inspect --deep",
                  "events -n 1001", "export --config-history", "rfid clear"):
         run(blood, args, 2)
     assert file.read_bytes() == original and list(paths[blood].iterdir()) == [file]
@@ -109,3 +109,20 @@ for hard in ([], ["--hard"]):
     denied = Mock(authorized=False)
     assert entry(words, fixture=denied) == 1
     denied.exchange.assert_not_called()
+
+from ocpp_csms.cli.config import configuration_request, _format_configuration
+import io
+from contextlib import redirect_stdout
+
+words = ["config", "--cp", "SIM", "HeartbeatInterval"]
+payload = {"configuration_key": [{"key": words[-1], "readonly": False, "value": "60"}]}
+fixture = Mock(authorized=True)
+fixture.exchange.return_value = {"ok": True, "response": payload}
+out = io.StringIO()
+with redirect_stdout(out):
+    assert entry(words, fixture=fixture) == 0
+assert out.getvalue() == _format_configuration(payload) + "\n"
+fixture.exchange.assert_called_once_with(configuration_request(parser.parse_args(words)))
+fixture.authorized = False
+assert entry(words, fixture=fixture) == 1
+assert fixture.exchange.call_count == 1

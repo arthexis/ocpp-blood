@@ -5,6 +5,7 @@ permissions:
 jobs:
   parity:
     strategy:
+      fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
@@ -26,7 +27,7 @@ jobs:
             mkdir ref
             tar xzf ref.tgz --strip-components=1 -C ref
             python3 -m venv v
-            v/bin/pip install -q --require-hashes -r /src/requirements.txt
+            v/bin/pip install -q --require-hashes -r bookworm.txt
             v/bin/pip install -q --no-deps ./ref
             mv matrix.json committed.json
             v/bin/python inventory.py

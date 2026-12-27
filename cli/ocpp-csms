@@ -105,7 +105,19 @@ def events(db, a):
     elif not records:
         print("No matching events.")
     else:
-        unsupported()  # never approximate grouped human summaries
+        lines = []
+        for r in records:
+            if r["action"] not in ("Heartbeat", "BootNotification"):
+                unsupported()
+            label = ("Heartbeat requests (responses not established)"
+                     if r["action"] == "Heartbeat" else "BootNotification")
+            line = f"{r['at']} {r['charger_id']}  {label}"
+            if not line.isprintable():
+                unsupported()
+            if lines and label.startswith("Heartbeat") and lines[-1].endswith(" " + r["charger_id"] + "  " + label):
+                unsupported()  # adjacent heartbeat grouping
+            lines.append(line)
+        print(*lines, sep="\n")
 
 
 def status(db, cp=None, charging=False):
@@ -219,6 +231,30 @@ def main(argv, *, fixture=None):
     if a.help or not a.command or (a.command == "help" and not rest) or rest in (["-h"], ["--help"]):
         print(MATRIX["" if a.help else path]["help"], end="")
         return
+    if path == "config" and fixture is not None:
+        cp = argparse.ArgumentParser(allow_abbrev=False)
+        cp.add_argument("--cp", required=True)
+        cp.add_argument("key", choices=["HeartbeatInterval"])
+        config = cp.parse_args(rest)
+        if not fixture.authorized or config.cp != "SIM":
+            print("error: unauthorized")
+            return 1
+        try:
+            result = fixture.exchange(dict(command="config", charger="SIM", keys=[config.key]))
+        except TimeoutError:
+            print("error: timeout")
+            return 1
+        payload = result.get("response")
+        rows = payload.get("configuration_key") if isinstance(payload, dict) else None
+        if (result.get("ok") is not True or result.get("error") or not isinstance(rows, list)
+                or len(rows) != 1 or not isinstance(rows[0], dict)
+                or rows[0].get("key") != config.key or not isinstance(rows[0].get("readonly"), bool)
+                or not isinstance(rows[0].get("value"), str) or not rows[0]["value"].isdecimal()):
+            print("error: invalid configuration response")
+            return 1
+        print("KEY\tACCESS\tVALUE")
+        print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
+        return 0
     if path not in ("status", "inspect", "export", "events", "reset"):
         parser.error("unsupported by Blood offline CLI")
     sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
