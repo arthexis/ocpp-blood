@@ -1,4 +1,4 @@
-# Offline command compatibility v3 (partial, #14)
+# Offline command compatibility v4 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -24,7 +24,9 @@ no control socket, installation, automatic Discover or MCP entry point.
 |--version|2, unrecognized. Package version 0.1.0|No invented version verb|
 |status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live or transaction inference. Latest accepted connector notifications only. Human output blocked|
 |inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Offline transaction evidence. Live/deep and warnings unverified|
-|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. No follow, verbose, detail or unlimited|
+|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. No compact MeterValues, follow or unlimited|
+|transaction-soc|Bounded historical SoC for one exact charger and transaction, ocpp-csms/transaction-soc/v1|Native source ID. A single valid reading gives only an end value|
+|explain|Read-only text around an instant or inside an explicit interval|Same compact event limitations, last 1000 records|
 |txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|No timeline, human ID detail, unbounded scans or text meter summaries|
 |reconcile|Physical connector text and JSON with open IDs|Overlapping active sessions on a connector rejected|
 |export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time and cursor validity. JSON limited by status projection. No config history|

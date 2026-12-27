@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Offline CLI for sealed Blood snapshots. No service or network integration."""
 import argparse
+from datetime import timedelta
+from itertools import groupby
+from math import isfinite
 from datetime import datetime, timezone
 import re
 import json
@@ -98,7 +101,7 @@ def events(db, a):
     for flag in ("verbose", "detail"):
         if getattr(a, flag) and a.json:
             raise ValueError(f"--{flag} cannot be combined with --json")
-    if a.follow or a.verbose or a.detail or a.local_time or a.no_limit:
+    if a.follow or a.no_limit:
         unsupported()
     where, values = ["1"], []
     lower, upper = bounds(a)
@@ -152,28 +155,75 @@ def events(db, a):
     elif not records:
         print("No matching events.")
     else:
-        lines = []
-        for r in records:
-            label = r["action"]
-            if label == "Heartbeat":
-                label = "Heartbeat requests (responses not established)"
-            elif label == "StatusNotification":
-                label += f" C{r['connector_id']} " + " ".join(
-                    str(r[key]) for key in ("status", "error_code", "info") if r[key])
-            elif label != "BootNotification":
+        print(*render(page, a.detail, a.verbose, a.local_time), sep="\n")
+
+
+def render(page, detail=False, verbose=False, local=False):
+    def timestamp(r):
+        return instant(r["at"]).astimezone().isoformat(timespec="seconds") if local else r["at"]
+
+    def group_key(r):
+        p = r["payload"]
+        if verbose or r["transaction_id"] is not None or r["rfid"] is not None:
+            return r["id"]
+        if r["action"] == "Heartbeat" and not p:
+            return ("heartbeat", r["charger_id"])
+        if (r["action"] == "StatusNotification" and not p.get("info")
+                and p.get("status") in ("Available", "Preparing", "Charging", "SuspendedEV",
+                                         "SuspendedEVSE", "Finishing", "Reserved", "Unavailable")
+                and p.get("error_code") in (None, "NoError")
+                and not set(p) - {"connector_id", "status", "error_code", "info", "timestamp"}):
+            return ("status", r["charger_id"], p.get("connector_id"), p["status"], p.get("error_code"))
+        return r["id"]
+
+    lines = []
+    for _, group in groupby(map(raw_event, page), key=group_key):
+        items = list(group)
+        row = items[0]
+        stamp = timestamp(row)
+        action, payload = row["action"], row["payload"]
+        cp, tx, tag = row["charger_id"], row["transaction_id"], row["rfid"]
+        if verbose:
+            label = action
+            if tx is not None:
+                label += f" tx={tx}"
+            if tag:
+                label += f" RFID={tag}"
+            label += " payload=" + json.dumps(payload, sort_keys=True, ensure_ascii=False)
+            line = f"{stamp} {cp} [ocpp in] {label}"
+        else:
+            parts = [action]
+            if "connector_id" in payload:
+                parts.append(f"C{payload['connector_id']}")
+            if tag:
+                parts.append(f"RFID {tag}")
+            if tx is not None:
+                parts.append(f"tx={tx}")
+            keys = ()
+            if action == "Heartbeat" and not payload:
+                parts.append("requests (responses not established)")
+            elif action == "BootNotification" and detail:
+                keys = ("charge_point_vendor", "charge_point_model", "charge_point_serial_number",
+                        "charge_box_serial_number", "firmware_version", "iccid", "imsi",
+                        "meter_type", "meter_serial_number")
+            elif action == "StatusNotification":
+                parts.extend(payload[k] for k in ("status", "error_code", "info")
+                             if payload.get(k) not in (None, "", "NoError"))
+                if detail:
+                    keys = ("vendor_id", "vendor_error_code", "timestamp")
+            elif action in ("StartTransaction", "StopTransaction"):
+                keys = ("reason", "meter_start", "meter_stop")
+            elif action == "MeterValues":
                 unsupported()
-            key = (r["charger_id"], label)
-            if not all(v.isprintable() for v in (*key, r["at"])):
-                unsupported()
-            if r["action"] == "Heartbeat" and lines and lines[-1][0] == key:
-                lines[-1][2] = r["at"]
-                lines[-1][3] += 1
-            else:
-                lines.append([key, r["at"], r["at"], 1])
-        for (cp, label), first, last, count in lines:
-            span = first if count == 1 else f"{first}–{last}"
-            suffix = "" if count == 1 else f" ×{count}"
-            print(f"{span} {cp}  {label}{suffix}")
+            parts.extend(f"{k}={payload[k]}" for k in keys if payload.get(k) not in (None, ""))
+            if len(items) > 1:
+                stamp += "–" + timestamp(items[-1])
+                parts.append(f"×{len(items)}")
+            line = f"{stamp} {cp}  " + " ".join(parts)
+        if not line.isprintable():
+            unsupported()
+        lines.append(line)
+    return lines
 
 
 def status(db, cp=None, charging=False, *, exported=False):
@@ -253,7 +303,67 @@ def status(db, cp=None, charging=False, *, exported=False):
                              transactions="missing"))
 
 
+def transaction_soc(db, a):
+    if not a.cp.strip() or a.transaction < 1:
+        raise ValueError("Explicit --cp and positive --transaction are required")
+    key = (a.cp, a.transaction)
+    if not db.execute("SELECT 1 FROM transactions WHERE charger_id=? AND transaction_id=?", key).fetchone():
+        raise ValueError("Transaction not found for the selected charge point")
+    meters = db.execute("""SELECT payload_json FROM events WHERE charger_id=? AND transaction_id=?
+                           AND action='MeterValues' ORDER BY id""", key)
+    first = last = None
+    count = 0
+    for row in bounded(meters):
+        for meter in json.loads(row[0]).get("meterValue", []):
+            for sample in meter.get("sampledValue", []):
+                if sample.get("measurand") != "SoC" or sample.get("unit", "Percent") != "Percent":
+                    continue
+                try:
+                    number = float(sample["value"])
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    continue
+                if isfinite(number) and 0 <= number <= 100:
+                    last = round(number)
+                    if count == 0:
+                        first = last
+                    count += 1
+    source, = db.execute("SELECT source FROM identity").fetchone()
+    emit(dict(schema="ocpp-csms/transaction-soc/v1", source_id=source,
+              charger_id=a.cp, transaction_id=a.transaction,
+              soc_start=first if count > 1 else None, soc_end=last, provenance="ocpp-meter-values"))
+
+
+def explain(db, a):
+    if a.at:
+        if a.since or a.until:
+            raise ValueError("use either --at or --since/--until, not both")
+        center = instant(a.at)
+        delta = timedelta(minutes=a.minutes)
+        lower, upper = center - delta, center + delta
+        title = f"{a.charger} around {a.at}"
+    else:
+        if not a.since or not a.until:
+            raise ValueError("explain requires --at TIME or --since TIME --until TIME")
+        lower, upper = instant(a.since), instant(a.until)
+        title = f"{a.charger} from {a.since} until {a.until}"
+    if not title.isprintable():
+        unsupported()
+    if lower > upper:
+        raise ValueError("--since must be earlier than or equal to --until")
+    db.create_function("inside", 1, lambda t: lower <= instant(t) <= upper)
+    rows = db.execute("""SELECT * FROM events WHERE charger_id=? AND inside(received_at)
+                         ORDER BY received_at DESC, id DESC LIMIT 1000""", (a.charger,))
+    if lines := render(list(rows)[::-1]):
+        print(title, "", *lines, sep="\n")
+    else:
+        print("No matching events.")
+
+
 def query(db, a):
+    if a.command == "transaction-soc":
+        return transaction_soc(db, a)
+    if a.command == "explain":
+        return explain(db, a)
     if a.command == "txn":
         return transactions(db, a)
     if a.command == "events":
@@ -434,7 +544,7 @@ def main(argv, *, fixture=None):
         print("KEY\tACCESS\tVALUE")
         print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
         return 0
-    if path not in ("txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
+    if path not in ("transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
         parser.error("unsupported by Blood offline CLI")
     sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
     groups = {key: sub.add_mutually_exclusive_group() for key in map(tuple, MATRIX[path]["exclusive"])}

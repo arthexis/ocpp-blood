@@ -2103,7 +2103,7 @@
    }
   ],
   "help": "usage: ocpp-csms explain [-h] --cp CHARGER [--at AT] [--since SINCE]\n                         [--until UNTIL] [--minutes MINUTES]\n\noptions:\n  -h, --help         show this help message and exit\n  --cp CHARGER       Charge point ID\n  --at AT            ISO-8601 center timestamp\n  --since SINCE      ISO-8601 lower timestamp bound\n  --until UNTIL      ISO-8601 upper timestamp bound\n  --minutes MINUTES  Minutes around --at\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms explain [-h] --cp CHARGER [--at AT] [--since SINCE]\n                         [--until UNTIL] [--minutes MINUTES]\n"
  },
  "export": {
@@ -4771,7 +4771,7 @@
    }
   ],
   "help": "usage: ocpp-csms transaction-soc [-h] --cp CP --transaction TRANSACTION\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CP               Exact charge point identity\n  --transaction TRANSACTION\n                        Positive transaction ID\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms transaction-soc [-h] --cp CP --transaction TRANSACTION\n"
  },
  "trigger": {
