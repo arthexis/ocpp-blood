@@ -26,6 +26,7 @@ def inventory(parser, path):
     matrix[path] = dict(help=parser.format_help(), usage=parser.format_usage(),
                         fields=fields, exclusive=groups,
                         support={"": "help", "help": "help", "status": "snapshot",
+                                 "txn": "bounded", "reconcile": "bounded",
                                  "inspect": "offline", "events": "bounded", "export": "page",
                                  "close-idle-session": "simulation only",
                                  "reset": "simulation only", "config": "simulation only"}.get(path, "help only"))

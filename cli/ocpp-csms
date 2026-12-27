@@ -13,7 +13,7 @@ from contextlib import closing
 
 HERE = Path(__file__).resolve().parent
 MATRIX = json.loads((HERE / "matrix.json").read_text())
-MAX_ROWS = 1000
+from history import MAX_ROWS, DURATION, bounded, bounds, instant, transactions
 
 
 def snapshot(directory):
@@ -68,15 +68,46 @@ def unsupported():
     raise ValueError("unsupported by Blood offline CLI")
 
 
+def raw_event(row):
+    # Classic stores parsed request payloads, not their wire spelling.
+    if row["action"] not in ("Heartbeat", "StatusNotification", "BootNotification",
+                             "StartTransaction", "StopTransaction", "MeterValues"):
+        unsupported()
+    def convert(value):
+        if isinstance(value, list):
+            return [convert(v) for v in value]
+        if isinstance(value, dict):
+            result = {}
+            for key, v in value.items():
+                name = re.sub(r"(?<!^)(?=[A-Z])", "_", key).lower()
+                if name in result:
+                    unsupported()
+                result[name] = convert(v)
+            return result
+        return value
+    payload = convert(json.loads(row["payload_json"]))
+    return dict(id=row["id"], at=row["received_at"], charger_id=row["charger_id"],
+                kind="ocpp", action=row["action"], direction="in",
+                transaction_id=row["transaction_id"] or None, rfid=payload.get("id_tag"),
+                payload=payload)
+
+
 def events(db, a):
     if a.raw and not a.json:
         raise ValueError("--raw requires --json")
     for flag in ("verbose", "detail"):
         if getattr(a, flag) and a.json:
             raise ValueError(f"--{flag} cannot be combined with --json")
-    if a.raw or a.follow or a.verbose or a.detail or a.local_time or a.since or a.until or a.no_limit:
+    if a.follow or a.verbose or a.detail or a.local_time or a.no_limit:
         unsupported()
     where, values = ["1"], []
+    lower, upper = bounds(a)
+    if lower or upper:
+        def in_window(value):
+            stamp = instant(value)
+            return (not lower or lower <= stamp) and (not upper or stamp <= upper)
+        db.create_function("in_window", 1, in_window, deterministic=True)
+        where.append("in_window(received_at)")
     if a.charger is not None:
         where.append("charger_id=?")
         values.append(a.charger)
@@ -110,7 +141,12 @@ def events(db, a):
         values.extend(parts)
     rows = db.execute("SELECT * FROM events WHERE " + " AND ".join(where) +
                       " ORDER BY received_at DESC,id DESC LIMIT ?", [*values, a.limit])
-    records = [event(r) for r in rows][::-1]
+    page = list(rows)[::-1]
+    if len(page) > MAX_ROWS:
+        raise ValueError("Blood snapshot query exceeds 1000 rows")
+    if a.raw:
+        return emit(dict(schema="ocpp-csms/events-raw/v1", data=dict(events=[raw_event(r) for r in page])))
+    records = [event(r) for r in page]
     if a.json:
         emit(dict(schema="ocpp-csms/events/v1", data=dict(events=records)))
     elif not records:
@@ -141,10 +177,10 @@ def events(db, a):
 
 
 def status(db, cp=None, charging=False, *, exported=False):
-    if db.execute("SELECT 1 FROM transactions LIMIT 1").fetchone():
+    if exported and db.execute("SELECT 1 FROM transactions LIMIT 1").fetchone():
         unsupported()
     rows = db.execute("""SELECT charger_id, max(received_at), sum(action NOT IN
-        ('Heartbeat','BootNotification','StatusNotification')) FROM events
+        ('Heartbeat','BootNotification','StatusNotification','StartTransaction','StopTransaction','MeterValues')) FROM events
         WHERE (? IS NULL OR charger_id=?) GROUP BY charger_id ORDER BY charger_id LIMIT 1001""",
                       (cp, cp)).fetchall()
     if len(rows) > MAX_ROWS or any(r[2] for r in rows):
@@ -176,11 +212,23 @@ def status(db, cp=None, charging=False, *, exported=False):
                     info=payload.get("info"), transaction=None, derived_status=event(row)["derived_status"])
         by_id[connector] = (stamp, row["id"], item)
 
+    active = bounded(db.execute("""SELECT * FROM transactions WHERE state='open'
+        AND (? IS NULL OR charger_id=?) ORDER BY start_received_at DESC, transaction_id DESC""", (cp, cp)))
     chargers = []
     busy = {"Charging", "SuspendedEV", "SuspendedEVSE"}
     for name, seen, _ in rows:
         current = latest.get(name, {})
-        connectors = [current[i][2] for i in sorted(current)]
+        observed = {i: current[i][2] for i in current}
+        for tx in active:
+            if tx["charger_id"] != name:
+                continue
+            cid = tx["connector_id"]
+            item = observed.setdefault(cid, dict(id=cid, status=None, error_code=None, info=None,
+                                                derived_status="Unknown", transaction=None))
+            if item["transaction"] is None:
+                item["transaction"] = dict(id=tx["transaction_id"], rfid=tx["id_tag"],
+                                           started_at=tx["started_at"] or tx["start_received_at"])
+        connectors = [observed[i] for i in sorted(observed)]
         if exported:
             for item in connectors:
                 item.update(rated_power_w=None, rating_scope=None,
@@ -206,20 +254,52 @@ def status(db, cp=None, charging=False, *, exported=False):
 
 
 def query(db, a):
+    if a.command == "txn":
+        return transactions(db, a)
     if a.command == "events":
         return events(db, a)
     if a.command == "status":
         if not a.json:
             unsupported()
         return emit(dict(schema="ocpp-csms/status/v1", data=status(db, a.charger, a.charging)))
-    if a.command == "inspect":
+    if a.command in ("inspect", "reconcile"):
+        active = {}
+        for row in bounded(db.execute("""SELECT * FROM transactions WHERE state='open'
+                AND (? IS NULL OR charger_id=?) ORDER BY start_received_at DESC,transaction_id DESC""",
+                                      (a.charger, a.charger))):
+            active.setdefault((row["charger_id"], row["connector_id"]), []).append(row["transaction_id"])
+        if any(len(ids) > 1 for ids in active.values()):
+            unsupported()
+        by_cp = {c["id"]: c["connectors"] for c in status(db, a.charger)["chargers"]}
+
+        def checks_for(i):
+            return [dict(cp=i, connector=c["id"], connected=False, observed_status=c["status"],
+                         active_transactions=active.get((i, c["id"]), []), assessment="Offline/uncertain")
+                    for c in by_cp.get(i, []) if c["id"] > 0]
+
+        if a.command == "reconcile":
+            if a.connector is not None and a.connector < 1:
+                raise ValueError("--connector must be a positive physical connector ID")
+            rows = [r for name in by_cp for r in checks_for(name)
+                    if a.connector is None or r["connector"] == a.connector]
+            if a.json:
+                return emit(rows)
+            if not rows:
+                print("No connector evidence to compare.")
+            for r in rows:
+                line = (f"{r['cp']} C{r['connector']}: {r['observed_status'] or 'Unknown'}; "
+                        f"TX {r['active_transactions'] or '-'}; {r['assessment']}")
+                if not line.isprintable():
+                    unsupported()
+                print(line)
+            print("Read-only snapshot: no charger query, transaction closure, or correction performed.")
+            return
         if not 0 < a.timeout <= 120:
             raise ValueError("--timeout must be greater than 0 and at most 120 seconds")
         if a.all and a.charger:
             raise ValueError("--all and --cp cannot be combined")
         if not a.offline:
             unsupported()
-        by_cp = {c["id"]: c["connectors"] for c in status(db, a.charger)["chargers"]}
         ids = list(by_cp)
         if a.charger:
             ids = [a.charger]
@@ -227,9 +307,7 @@ def query(db, a):
             raise ValueError("specify --cp or --all when no single charge point is identifiable")
         reports = []
         for i in ids:
-            checks = [dict(cp=i, connector=c["id"], connected=False, observed_status=c["status"],
-                           active_transactions=[], assessment="Offline/uncertain")
-                      for c in by_cp.get(i, []) if c["id"] > 0]
+            checks = checks_for(i)
             findings = [dict(severity="unknown", check="transactions", message=item["assessment"])
                         for item in checks]
             reports.append(dict(cp=i, connected=False, mode="offline", reconciliation=checks,
@@ -356,7 +434,7 @@ def main(argv, *, fixture=None):
         print("KEY\tACCESS\tVALUE")
         print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
         return 0
-    if path not in ("status", "inspect", "export", "events", "reset", "close-idle-session"):
+    if path not in ("txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
         parser.error("unsupported by Blood offline CLI")
     sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
     groups = {key: sub.add_mutually_exclusive_group() for key in map(tuple, MATRIX[path]["exclusive"])}
@@ -365,7 +443,11 @@ def main(argv, *, fixture=None):
         if dest == "help":
             continue
         target = next((group for keys, group in groups.items() if dest in keys), sub)
-        target.add_argument(*f["flags"], dest=dest, default=f["default"], required=f["required"],
+        if dest == "transaction_id":
+            target.add_argument(dest, nargs="?", type=int)
+            continue
+        extra = {"nargs": 2} if dest == "between" else {}
+        target.add_argument(*f["flags"], **extra, dest=dest, default=f["default"], required=f["required"],
                             **({"action": "store_true"} if f["action"] == "_StoreTrueAction"
                                else {"type": {"int": int, "float": float}.get(f["type"], str)}))
     opts = sub.parse_args(rest)
@@ -380,15 +462,22 @@ def main(argv, *, fixture=None):
         if not a.data_dir:
             raise ValueError("--data-dir must name a private offline Blood snapshot")
         if path in ("events", "export"):
-            if path == "events" and opts.limit is not None and not re.fullmatch("[0-9]+", opts.limit.strip()):
-                if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?[smhdw]", opts.limit.strip(), re.I):
-                    unsupported()
-                raise ValueError("--limit must be a positive event count or duration (e.g. 1d)")
-            opts.limit = int(opts.limit if opts.limit is not None else 200)
+            opts.duration = None
+            if path == "events" and opts.limit is not None:
+                token = opts.limit.strip()
+                if not re.fullmatch("[0-9]+", token):
+                    match = DURATION.fullmatch(token)
+                    if not match or float(match[1]) <= 0:
+                        raise ValueError("--limit must be a positive event count or duration (e.g. 1d)")
+                    opts.duration, opts.limit = token, None
+            if opts.limit is None and (opts.since or opts.duration):
+                opts.limit = MAX_ROWS + 1
+            else:
+                opts.limit = int(opts.limit if opts.limit is not None else 200)
+                if opts.limit > MAX_ROWS:
+                    raise ValueError("Blood page limit exceeded")
             if opts.limit < 1:
                 raise ValueError("--limit must be at least 1")
-            if opts.limit > MAX_ROWS:
-                raise ValueError("Blood page limit exceeded")
         with closing(snapshot(a.data_dir)) as db:
             query(db, opts)
     except (ValueError, OSError, sqlite3.Error, OverflowError, KeyError, TypeError) as exc:

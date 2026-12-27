@@ -1,0 +1,146 @@
+"""Read bounded Blood transaction projections without touching a service."""
+from datetime import datetime, timedelta, timezone
+import json
+import re
+
+MAX_ROWS = 1000
+UTC = timezone.utc
+DURATION = re.compile(r"([0-9]+(?:\.[0-9]+)?)([smhdw])", re.I)
+
+
+def instant(value, now=None):
+    match = DURATION.fullmatch(value.strip()) if now else None
+    if match:
+        scale = dict(s=1, m=60, h=3600, d=86400, w=604800)[match[2].lower()]
+        return now - timedelta(seconds=float(match[1]) * scale)
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"Invalid timestamp: {value}") from None
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
+
+def iso(dt):
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+def bounds(a):
+    now = datetime.now(UTC)
+    if a.command == "txn":
+        shortcuts = sum((bool(a.between), a.at is not None, a.today))
+        if shortcuts and (a.since or a.until):
+            raise ValueError("--between/--at/--today cannot be combined with --since or --until")
+        if shortcuts > 1:
+            raise ValueError("--between, --at, and --today are mutually exclusive")
+        if a.today or a.at is not None:
+            day = now if a.today else instant(a.at, now)
+            start = day.replace(hour=0, minute=0, second=0, microsecond=0)
+            return start, start + timedelta(days=1, microseconds=-1)
+    first, last = getattr(a, "between", None) or (a.since, a.until)
+    lower = instant(first, now) if first else None
+    upper = instant(last, now) if last else None
+    if getattr(a, "duration", None):
+        floor = instant(a.duration, upper or now)
+        lower = max(lower, floor) if lower else floor
+    if lower and upper and lower > upper:
+        if a.command == "events":
+            raise ValueError("--since must be earlier than or equal to --until")
+        raise ValueError("lower time bound must not be after upper time bound")
+    return lower, upper
+
+
+def bounded(cursor):
+    rows = cursor.fetchmany(MAX_ROWS + 1)
+    if len(rows) > MAX_ROWS:
+        raise ValueError("Blood snapshot query exceeds 1000 rows")
+    return rows
+
+
+def select(db, a):
+    if a.events and a.json:
+        raise ValueError("--events is not available with --json")
+    if a.transaction_id is not None and a.transaction_id < 0:
+        raise ValueError("transaction ID must be zero or greater")
+    if a.connector is not None and a.connector < 0:
+        flag = "--connector/--c" if a.json else "-c/--connector"
+        raise ValueError(flag + " must be zero or greater")
+    if a.limit is not None and a.limit < 1:
+        raise ValueError("--limit must be at least 1")
+    if a.events and a.transaction_id is None:
+        raise ValueError("--events requires a transaction ID")
+    if a.transaction_id is not None and any((a.active, a.last, a.charger, a.connector is not None,
+            a.id_tag, a.since, a.until, a.between, a.at, a.today, a.limit, a.no_limit)):
+        raise ValueError("transaction ID cannot be combined with list filters or selectors")
+    if a.events or a.no_limit or (a.limit or 0) > MAX_ROWS:
+        raise ValueError("unsupported by Blood offline CLI")
+    lower, upper = bounds(a)
+    clauses, values = ["1"], []
+    for key, value in (("transaction_id", a.transaction_id), ("connector_id", a.connector),
+                       ("charger_id", a.charger), ("id_tag", a.id_tag)):
+        if value is not None:
+            clauses.append(key + "=?")
+            values.append(value)
+    if a.active:
+        clauses.append("state='open'")
+    rows = bounded(db.execute("SELECT * FROM transactions WHERE " + " AND ".join(clauses), values))
+    items = {}
+    for r in rows:
+        start = r["start_received_at"] if a.receive_time else r["started_at"]
+        stop = r["stop_received_at"] if a.receive_time else r["stopped_at"]
+        stamp = max(instant(v) for v in (start, stop, r["last_activity_at"] if a.receive_time else None) if v)
+        energy = None if r["meter_stop"] is None else r["meter_stop"] - r["meter_start"]
+        items[(r["charger_id"], r["transaction_id"])] = dict(
+            id=r["transaction_id"], charger_id=r["charger_id"], connector_id=r["connector_id"],
+            rfid=r["id_tag"], state=r["state"], active=r["state"] == "open",
+            started_at=start, stopped_at=stop, meter_start_wh=r["meter_start"],
+            meter_stop_wh=r["meter_stop"], energy_wh=energy, last_activity_at=stamp)
+    if items:
+        meters = db.execute("""SELECT e.* FROM events e JOIN transactions t
+            ON t.charger_id=e.charger_id AND t.transaction_id=e.transaction_id
+            WHERE e.action='MeterValues'""")
+        for r in bounded(meters):
+            item = items.get((r["charger_id"], r["transaction_id"]))
+            if not item:
+                continue
+            if not a.json:
+                raise ValueError("meter summaries require --json in Blood")
+            stamps = [r["received_at"]] if a.receive_time else [
+                m["timestamp"] for m in json.loads(r["payload_json"]).get("meterValue", [])]
+            for value in stamps:
+                item["last_activity_at"] = max(item["last_activity_at"], instant(value))
+    selected = [item for item in items.values()
+                if (not lower or lower <= item["last_activity_at"])
+                and (not upper or upper >= item["last_activity_at"])]
+    selected.sort(key=lambda item: (item["last_activity_at"], item["id"]), reverse=True)
+    return selected[:MAX_ROWS if a.active else 1 if a.last else a.limit or 20]
+
+
+def transactions(db, a):
+    rows = select(db, a)
+    if a.json:
+        for item in rows:
+            item["last_activity_at"] = iso(item["last_activity_at"])
+        print(json.dumps(dict(schema="ocpp-csms/transactions/v1", data=dict(transactions=rows)),
+                         sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+        return
+    if a.transaction_id is not None:
+        if rows:
+            raise ValueError("transaction detail requires --json in Blood")
+        print(f"Transaction {a.transaction_id} not found.")
+        return
+    if not rows:
+        print("No transactions.")
+        return
+    table = [("TXN", "STATUS", "CHARGER", "C", "RFID", "KWH", "SoC %", "EVENT TIME")]
+    for item in rows:
+        at = item["last_activity_at"]
+        label = (at.astimezone() if a.local_time else at).isoformat(timespec="minutes")
+        energy = item["energy_wh"]
+        table.append((str(item["id"]), item["state"], item["charger_id"], str(item["connector_id"]),
+                      item["rfid"] or "-", "-" if energy is None else f"{energy / 1000:.2f}",
+                      "- -", label if a.local_time else label.replace("+00:00", "Z")))
+    if any(not cell.isprintable() for row in table for cell in row):
+        raise ValueError("invalid transaction display value")
+    widths = [max(map(len, column)) for column in zip(*table)]
+    for row in table:
+        print("  ".join(v.ljust(w) for v, w in zip(row, widths)).rstrip())
