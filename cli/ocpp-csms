@@ -16,6 +16,7 @@ from contextlib import closing
 
 HERE = Path(__file__).resolve().parent
 MATRIX = json.loads((HERE / "matrix.json").read_text())
+from replication import projections, energy
 from history import MAX_ROWS, DURATION, bounded, bounds, instant, transactions
 
 
@@ -227,8 +228,6 @@ def render(page, detail=False, verbose=False, local=False):
 
 
 def status(db, cp=None, charging=False, *, exported=False):
-    if exported and db.execute("SELECT 1 FROM transactions LIMIT 1").fetchone():
-        unsupported()
     rows = db.execute("""SELECT charger_id, max(received_at), sum(action NOT IN
         ('Heartbeat','BootNotification','StatusNotification','StartTransaction','StopTransaction','MeterValues')) FROM events
         WHERE (? IS NULL OR charger_id=?) GROUP BY charger_id ORDER BY charger_id LIMIT 1001""",
@@ -281,8 +280,9 @@ def status(db, cp=None, charging=False, *, exported=False):
         connectors = [observed[i] for i in sorted(observed)]
         if exported:
             for item in connectors:
-                item.update(rated_power_w=None, rating_scope=None,
-                            status_received_at=receipts[name, item["id"]])
+                item.update(rated_power_w=None, rating_scope=None)
+                if (name, item["id"]) in receipts:
+                    item["status_received_at"] = receipts[name, item["id"]]
         if charging and not any(c["status"] in busy for c in connectors):
             continue
 
@@ -437,20 +437,18 @@ def query(db, a):
         unsupported()
     if a.after < 0:
         raise ValueError("--after must be zero or greater")
-    sql = (HERE.parent / "server/export.inc").read_text().split('R"SQL(')[1].split(')SQL"')[0]
-    row = db.execute(sql, (a.after, a.limit)).fetchone()
-    if not row:
-        raise ValueError("unknown Blood cursor")
-    page = json.loads(row[0])
-    data = page["data"]
+    rows = db.execute("SELECT * FROM events WHERE id>? ORDER BY id LIMIT ?",
+                      (a.after, a.limit + 1)).fetchall()
+    page = rows[:a.limit]
+    cursor = dict(after=a.after, next=page[-1]["id"] if page else a.after, more=len(rows) > a.limit)
+    data = dict(source_id=db.execute("SELECT source FROM identity").fetchone()[0], cursor=cursor,
+                exported_at=datetime.now(timezone.utc).isoformat(), events=[event(r) for r in page])
     if a.json:
-        data["status"] = status(db, exported=True)
+        data.update(status=status(db, exported=True), transactions=projections(db, page),
+                    energy=list(energy(page)), configuration_snapshots=[])
         for c in data["status"]["chargers"]:
             c["rated_power_w"] = None
-        data["events"] = [event(r) for r in db.execute(
-            "SELECT * FROM events WHERE id>? ORDER BY id LIMIT ?", (a.after, a.limit))]
-        return emit(page)
-    cursor = data["cursor"]
+        return emit(dict(schema="ocpp-csms/export/v1", data=data))
     print("Source:", data["source_id"])
     print("Records:", len(data["events"]))
     print(f"Cursor: {a.after} -> {cursor['next']}")

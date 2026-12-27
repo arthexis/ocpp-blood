@@ -220,7 +220,20 @@ with tempfile.TemporaryDirectory() as work:
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
     run(blood, "txn start --cp SIM", 2)
     run(blood, "txn stop 1", 2)
-    run(blood, "export -j", 2)
+    samples = [{"measurand": "Energy.Active.Import.Register", "unit": "kWh", "value": "2.7"},
+               {"measurand": "Power.Active.Import", "unit": "kW", "phase": "L1", "value": "1.3"},
+               {"measurand": "Power.Active.Import", "unit": "W", "phase": "L2", "value": "350"},
+               {"measurand": "Voltage", "unit": "V", "phase": "L1", "value": "230"}]
+    stamp = "2026-01-07T00:00:00Z"
+    append("MeterValues",
+           dict(transaction_id=open_id, connector_id=3, meter_value=[dict(timestamp=stamp, sampled_value=samples)]),
+           dict(transactionId=open_id, connectorId=3, meterValue=[dict(timestamp=stamp, sampledValue=samples)]),
+           open_id)
+    first = db.execute("SELECT min(id) FROM events WHERE transaction_id=?", (open_id,)).fetchone()[0]
+    for args in ("export -j", f"export --after {first-1} --limit 1 -j", "export --after 999 -j"):
+        compare(args)
+    one = json.loads(run(blood, f"export --after {first-1} --limit 1 -j"))["data"]
+    assert one["energy"] == [] and one["transactions"][0]["live_energy_wh"] == 1200
     source.close()
     db.close()
     file.chmod(0o644)

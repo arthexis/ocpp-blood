@@ -1,4 +1,4 @@
-# Offline command compatibility v4 (partial, #14)
+# Offline command compatibility v5 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -29,7 +29,7 @@ no control socket, installation, automatic Discover or MCP entry point.
 |explain|Read-only text around an instant or inside an explicit interval|Same compact event limitations, last 1000 records|
 |txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|No timeline, human ID detail, unbounded scans or text meter summaries|
 |reconcile|Physical connector text and JSON with open IDs|Overlapping active sessions on a connector rejected|
-|export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time and cursor validity. JSON limited by status projection. No config history|
+|export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time. Transaction projections, energy, telemetry, fingerprints. No config history|
 |reset|Public CLI exits 2. In-process fixture compares Soft/Hard request, Accepted 0, rejection, timeout, denied or unconfirmed 1|No production authorization or transport. No retry. No MCP parity claim|
 |config|Fixture-only HeartbeatInterval read checks request and tabular output|No writes, secret keys or control transport|
 |close-idle-session|In-memory SIM only. Compare root, owner, foreign and unreadable peer credentials against classic handler, plus malformed session and unconfirmed result|No OS identity or live server integration|
@@ -37,7 +37,7 @@ no control socket, installation, automatic Discover or MCP entry point.
 
 Read commands reject invalid arguments with code 2. Blood caps pages at
 1000 and filters at 32 fragments. Unsupported projections fail explicitly.
-Status and inspection accept boot, heartbeat, connector, meter and transaction events. Export JSON rejects transaction ledgers. Stopped and disconnected refer to the offline copy.
+Status and inspection accept boot, heartbeat, connector, meter and transaction events. Export resolves transaction revisions against the whole sealed snapshot and emits only page-local meter samples. Ambiguous charger ownership is rejected. Stopped and disconnected refer to the offline copy.
 An unobserved policy is marked invalid (offline-unknown), because classic renders null as Allow All. Do not use results to authorize charging.
 Host management stays external. Discover remains manual only.
 
@@ -61,3 +61,5 @@ Active means an open ledger row. Only observed busy states qualify for
 status --charging. Evidence scans and output pages fail above 1000 rows.
 Raw event output is opt-in and can include sensitive identifiers. Use private
 synthetic copies only. No command reads a classic ledger or creates a socket.
+
+Pinned classic export/v1 returns null last_activity_at because its UTC converter accepts strings but receives a datetime. This field participates in revision_fingerprint. The standalone txn/v1 projection keeps its ISO timestamp.
