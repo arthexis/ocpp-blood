@@ -90,7 +90,8 @@ def check():
         for op in ("list", "status", "show"):
             args = f"diagnose {op} --destination local --json"
             assert read(args) == classic(args)
-        put(p.LOCAL, (clock-4, clock-2), 2)
+        from lab_local_test import compare_local
+        compare_local(v, clock, reject)
         assert len(read("diagnose list --json")["requests"]) == 2
         assert read("diagnose status --json")["requests"][0]["created_at"] == p.stamp(clock-2)
         rid = p.RID
