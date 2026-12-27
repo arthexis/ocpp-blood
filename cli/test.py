@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory() as work:
     for args in ("--version", "events --raw", "events -n 0", "export --after -1",
                  "inspect --offline --timeout 121", "inspect --cp SIM --all --offline"):
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
-    for args in ("config --cp SIM HeartbeatInterval", "events --follow", "reset --cp SIM", "serve", "inspect --deep",
+    for args in ("config --cp SIM HeartbeatInterval", "reset --cp SIM", "serve", "inspect --deep",
                  "events -n 1001", "export --config-history", "rfid clear"):
         run(blood, args, 2)
     assert file.read_bytes() == original and list(paths[blood].iterdir()) == [file]
@@ -90,6 +90,74 @@ with tempfile.TemporaryDirectory() as work:
             run(exe, "events -j")
         print("classic" if exe == classic else "Blood", "events n=5 median ms",
               round(statistics.median(times[exe]), 2))
+    # Real follow entry points, synchronized by flushed lines rather than sleeps.
+    import select
+    import signal
+    import shutil
+
+    def line(proc):
+        assert select.select([proc.stdout], [], [], 12)[0], "follow timeout"
+        value = proc.stdout.readline()
+        assert value, proc.stderr.read()
+        return json.loads(value)
+
+    for raw in (False, True):
+        flags = ["events", "--follow", "-j", "--only", "Heartbeat", "-n", "1"]
+        if raw:
+            flags += ["--raw"]
+        processes = []
+        try:
+            for exe in (classic, blood):
+                processes.append(subprocess.Popen([exe, "--data-dir", str(paths[exe]), *flags],
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True))
+            left, right = processes
+            assert line(left) == line(right)
+            temp = file.with_suffix(".next")
+            shutil.copyfile(file, temp)
+            temp.chmod(0o600)
+            copy = sqlite3.connect(temp)
+            source = sqlite3.connect(store.path)
+            for action in ("BootNotification", "Heartbeat"):
+                store.record_ocpp("SIM", action, {})
+                n, at = source.execute("SELECT id,received_at FROM events ORDER BY id DESC LIMIT 1").fetchone()
+                copy.execute("INSERT INTO events VALUES(?,?,'SIM','session',?,?,0,'{}','[]')",
+                             (n, at, action, str(n)))
+            source.close()
+            copy.commit()
+            copy.close()
+            os.replace(temp, file)
+            observed = line(left)
+            assert observed == line(right) and observed["id"] == n
+            for proc in processes:
+                proc.send_signal(signal.SIGINT)
+                assert proc.wait(timeout=8) == 0
+        finally:
+            for proc in processes:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+
+    watcher = subprocess.Popen([blood, "--data-dir", str(paths[blood]), "events", "-f", "-j", "-n", "1"],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        line(watcher)
+        shutil.copyfile(file, temp)
+        temp.chmod(0o600)
+        copy = sqlite3.connect(temp)
+        copy.execute("UPDATE identity SET source=lower(hex(randomblob(16)))")
+        copy.commit()
+        copy.close()
+        saved = root / "saved.db"
+        shutil.copyfile(file, saved)
+        saved.chmod(0o600)
+        os.replace(temp, file)
+        assert watcher.wait(timeout=8) == 2 and "identity changed" in watcher.stderr.read()
+        os.replace(saved, file)
+    finally:
+        if watcher.poll() is None:
+            watcher.kill()
+            watcher.wait()
+
     db = sqlite3.connect(file)
     source = sqlite3.connect(store.path)
 
@@ -121,7 +189,9 @@ with tempfile.TemporaryDirectory() as work:
         append("StatusNotification", dict(fields, connector_id=connector, error_code=error),
                dict(fields, connectorId=connector, errorCode=error))
         compare("status --cp SIM -j")
-    for args in ("events --detail", "events --verbose", "events --local-time",
+    for args in ("faults -j", "faults", "faults --cp other", "alerts -j", "alerts",
+                 "alerts --limit 1d -j", "alerts --transaction 9 -j", "alerts -L",
+                 "events --detail", "events --verbose", "events --local-time",
                  "explain --cp SIM --since 2000-01-01 --until 2099-01-01",
                  "explain --cp SIM --at 2000-01-01", "events --only status", "events --only status -j", "status --charging -j",
                  "inspect --offline --all -j", "inspect --offline", "export --after 2 -j"):
@@ -234,6 +304,11 @@ with tempfile.TemporaryDirectory() as work:
         compare(args)
     one = json.loads(run(blood, f"export --after {first-1} --limit 1 -j"))["data"]
     assert one["energy"] == [] and one["transactions"][0]["live_energy_wh"] == 1200
+    for action, state in (("FirmwareStatusNotification", "DownloadFailed"),
+                          ("DiagnosticsStatusNotification", "UploadFailed")):
+        append(action, {"status": state}, {"status": state})
+    compare("alerts -n 2 -j")
+    compare("alerts")
     source.close()
     db.close()
     file.chmod(0o644)

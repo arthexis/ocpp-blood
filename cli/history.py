@@ -43,7 +43,7 @@ def bounds(a):
         floor = instant(a.duration, upper or now)
         lower = max(lower, floor) if lower else floor
     if lower and upper and lower > upper:
-        if a.command == "events":
+        if a.command in ("events", "alerts", "faults"):
             raise ValueError("--since must be earlier than or equal to --until")
         raise ValueError("lower time bound must not be after upper time bound")
     return lower, upper

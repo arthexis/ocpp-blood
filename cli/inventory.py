@@ -27,6 +27,7 @@ def inventory(parser, path):
                         fields=fields, exclusive=groups,
                         support={"": "help", "help": "help", "status": "snapshot",
                                  "explain": "bounded", "transaction-soc": "bounded",
+                                 "alerts": "bounded", "faults": "bounded",
                                  "txn": "bounded", "reconcile": "bounded",
                                  "inspect": "offline", "events": "bounded", "export": "page",
                                  "close-idle-session": "simulation only",
