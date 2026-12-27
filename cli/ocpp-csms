@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline CLI for sealed Blood snapshots. No service or network integration."""
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 import json
 import os
@@ -140,7 +140,7 @@ def events(db, a):
             print(f"{span} {cp}  {label}{suffix}")
 
 
-def status(db, cp=None, charging=False):
+def status(db, cp=None, charging=False, *, exported=False):
     if db.execute("SELECT 1 FROM transactions LIMIT 1").fetchone():
         unsupported()
     rows = db.execute("""SELECT charger_id, max(received_at), sum(action NOT IN
@@ -150,6 +150,7 @@ def status(db, cp=None, charging=False):
     if len(rows) > MAX_ROWS or any(r[2] for r in rows):
         unsupported()
     latest = {}
+    receipts = {}
     notifications = db.execute("""SELECT * FROM events WHERE action='StatusNotification'
         AND (? IS NULL OR charger_id=?) ORDER BY id LIMIT 1001""", (cp, cp))
     for n, row in enumerate(notifications):
@@ -162,6 +163,12 @@ def status(db, cp=None, charging=False):
         connector = payload["connectorId"]
         if type(connector) is not int or connector < 0:
             unsupported()
+        if exported:
+            # Classic export records the last receipt even if the device timestamp is stale.
+            receipt = datetime.fromisoformat(row["received_at"])
+            receipts[row["charger_id"], connector] = (
+                receipt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+                if receipt.tzinfo else None)
         by_id = latest.setdefault(row["charger_id"], {})
         if connector in by_id and stamp < by_id[connector][0]:
             continue
@@ -174,6 +181,10 @@ def status(db, cp=None, charging=False):
     for name, seen, _ in rows:
         current = latest.get(name, {})
         connectors = [current[i][2] for i in sorted(current)]
+        if exported:
+            for item in connectors:
+                item.update(rated_power_w=None, rating_scope=None,
+                            status_received_at=receipts[name, item["id"]])
         if charging and not any(c["status"] in busy for c in connectors):
             continue
 
@@ -245,7 +256,7 @@ def query(db, a):
     page = json.loads(row[0])
     data = page["data"]
     if a.json:
-        data["status"] = status(db)
+        data["status"] = status(db, exported=True)
         for c in data["status"]["chargers"]:
             c["rated_power_w"] = None
         data["events"] = [event(r) for r in db.execute(
