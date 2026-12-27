@@ -419,6 +419,14 @@ def explain(db, a):
 
 
 def query(db, a):
+    if a.command == "rfid report":
+        from history import tagged_report
+        opts = argparse.Namespace(**{f["dest"]: f["default"] for f in MATRIX["txn"]["fields"]})
+        opts.command, opts.limit, opts.id_tag = "txn", MAX_ROWS, a.tag
+        return tagged_report(db, opts)
+    if a.command in ("diagnose", "firmware history", "firmware status"):
+        from notifications import show
+        return show(db, a)
     if a.command in ("rating list", "rating show"):
         from nominal import show
         return show(db, a, status)
@@ -600,6 +608,29 @@ def main(argv, *, fixture=None):
     if a.help or not a.command or (a.command == "help" and not rest) or rest in (["-h"], ["--help"]):
         print(MATRIX["" if a.help else path]["help"], end="")
         return
+    if not rest and path in ("auth", "data", "data-transfer", "firmware", "rating", "rfid cache", "tls"):
+        # Rebuild only the required selector. No operational child handlers.
+        group = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False)
+        field = next(f for f in MATRIX[path]["fields"] if f["action"] == "_SubParsersAction")
+        choices = group.add_subparsers(dest=field["dest"], required=True)
+        for name in field["choices"]:
+            choices.add_parser(name)
+        group.parse_args([])
+    if path in ("profile", "rfid") and not rest:
+        print(MATRIX[path]["help"], end="")
+        return
+    if path == "profile templates" and not rest:
+        print(MATRIX[path]["catalog"])
+        return
+    if path == "profile help":
+        info = argparse.ArgumentParser(prog="ocpp-csms profile help", allow_abbrev=False)
+        info.add_argument("template")
+        name = info.parse_args(rest).template
+        if name not in MATRIX[path]["templates"]:
+            print(f"error: unknown profile template: {name}")
+            return 1
+        print(MATRIX[path]["templates"][name])
+        return
     if path == "config" and fixture is None:
         from saved_diff import compare_files
         try:
@@ -630,15 +661,18 @@ def main(argv, *, fixture=None):
         print("KEY\tACCESS\tVALUE")
         print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
         return 0
-    if path not in ("rating list", "rating show", "report", "txn explain", "cp", "cps", "energy", "alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
+    if path not in ("rfid report", "diagnose", "firmware history", "firmware status", "rating list", "rating show", "report", "txn explain", "cp", "cps", "energy", "alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
         parser.error("unsupported by Blood offline CLI")
     sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
     groups = {key: sub.add_mutually_exclusive_group() for key in map(tuple, MATRIX[path]["exclusive"])}
     for f in MATRIX[path]["fields"]:
         dest = f["dest"]
-        if dest == "help":
+        if dest == "help" or f["action"] == "_SubParsersAction":
             continue
         target = next((group for keys, group in groups.items() if dest in keys), sub)
+        if path == "rfid report" and dest == "tag":
+            target.add_argument(dest)
+            continue
         if path == "cp" and dest == "charger":
             target.add_argument(dest)
             continue

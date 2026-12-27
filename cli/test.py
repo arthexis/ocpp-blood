@@ -398,9 +398,37 @@ with tempfile.TemporaryDirectory() as work:
     assert subprocess.run(command + ["--enable-execute"], input=b"", capture_output=True).returncode == 2
     assert subprocess.run(command, input=b"x" * 131073, capture_output=True).returncode == 1
 
+    for group in ("auth", "data", "data-transfer", "firmware", "rating", "rfid cache", "tls"):
+        assert run(classic, group, 2) == run(blood, group, 2), group
+    compare("rfid report SYNTH")
+    compare("rfid report ABSENT")
+    policy = paths[blood] / "rfid.csv"
+    policy.write_text("rfid,name,enabled\nABSENT,CANARY,false\n")
+    policy.chmod(0o600)
+    assert "CANARY" not in run(blood, "rfid report", 2)
+    compare("rfid report ABSENT")
+    policy.unlink()
+    run(blood, "rfid report " + "X" * 21, 2)
+    assert run(classic, "rfid").replace(str(Path.home()) + "/ocpp-csms-data", "~/ocpp-csms-data") == run(blood, "rfid")
+    for args in ("profile", "profile templates", "profile help max-power"):
+        compare(args)
+    for exe in (classic, blood):
+        result = subprocess.run([exe, "--data-dir", str(paths[exe]), "profile", "help", "missing"],
+                                capture_output=True, text=True, timeout=6)
+        assert result.returncode == 1 and result.stdout == "error: unknown profile template: missing\n"
+    for args in ("profile supported", "profile templates extra", "profile help",
+                 "diagnose --location invalid", "firmware history", "diagnose --list"):
+        run(blood, args, 2)
     for action, state in (("FirmwareStatusNotification", "DownloadFailed"),
                           ("DiagnosticsStatusNotification", "UploadFailed")):
         append(action, {"status": state}, {"status": state})
+    for args in ("firmware history -n 1", "firmware status --cp SIM", "diagnose --list --cp SIM"):
+        compare(args)
+        compare(args + " -j")
+    for args in ("firmware history -n 0", "diagnose --list -n 0"):
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1]
+    for args in ("firmware history -n 1001", "diagnose --cp absent", "firmware status --since 2099-01-01"):
+        run(blood, args, 2)
     compare("alerts -n 2 -j")
     compare("alerts")
     # Supplement only the private disposable copy. A normal v2 ledger cannot
@@ -446,6 +474,23 @@ with tempfile.TemporaryDirectory() as work:
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1]
     source.close()
     db.close()
+    # Design gate for a future native reservation projection. Only classic
+    # has direction on events. Synthetic evidence is written after all
+    # comparisons so its extra records cannot affect unrelated queries.
+    def reserve_request(number, year):
+        store.record_ocpp("SIM", "ReserveNow", dict(reservation_id=number,
+            connector_id=1, id_tag="SYNTH", expiry_date=f"{year}-01-01T00:00:00Z"),
+            direction="out")
+    reserve_request(1, 2000)
+    store.record_ocpp("SIM", "ReserveNow", {"status": "Accepted"})
+    reserve_request(2, 2099)
+    reserve_request(3, 2099)
+    store.record_ocpp("SIM", "ReserveNow", {"status": "Accepted"})
+    evidence = json.loads(run(classic, "reserve --all -j"))
+    assert {r["id"]: r["status"] for r in evidence} == {1: "Expired", 2: "Requested", 3: "Requested"}
+    assert all(r["response"] is None for r in evidence if r["id"] != 1)
+    run(blood, "reserve --all -j", 2)
+    run(blood, "reserve 1 -j", 2)
     file.chmod(0o644)
     run(blood, "events -j", 2)
     file.unlink()
