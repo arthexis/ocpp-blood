@@ -1178,7 +1178,7 @@
    }
   ],
   "help": "usage: ocpp-csms diagnose [-h] [--cp CHARGER] [--list] [--location LOCATION]\n                          [--since SINCE] [--until UNTIL] [--retries RETRIES]\n                          [--retry-interval RETRY_INTERVAL] [-n LIMIT] [-j]\n                          {request,submit,receipt,status,list,show} ...\n\npositional arguments:\n  {request,submit,receipt,status,list,show}\n    request             Request diagnostics using the configured HTTPS\n                        receiver\n    submit              Submit one identified Collector diagnostic request\n                        (JSON receipt)\n    receipt             Read exact identified diagnostic receipt (JSON)\n    status              Inspect locally received diagnostic uploads\n    list                Inspect locally received diagnostic uploads\n    show                Inspect locally received diagnostic uploads\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER, --charger CHARGER\n                        Charge point ID\n  --list                Explicitly list stored diagnostics (default)\n  --location LOCATION   Charger-reachable HTTP(S)/FTP(S) upload URL; required\n                        to request an upload\n  --since SINCE         Diagnostic start time or history filter (ISO-8601 or\n                        relative)\n  --until UNTIL         Diagnostic stop time for upload requests\n  --retries RETRIES     Upload retries for upload requests\n  --retry-interval RETRY_INTERVAL\n                        Retry interval in seconds for upload requests\n  -n LIMIT, --limit LIMIT\n                        Maximum history events (default: 100)\n  -j, --json\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms diagnose [-h] [--cp CHARGER] [--list] [--location LOCATION]\n                          [--since SINCE] [--until UNTIL] [--retries RETRIES]\n                          [--retry-interval RETRY_INTERVAL] [-n LIMIT] [-j]\n                          {request,submit,receipt,status,list,show} ...\n"
  },
  "diagnose list": {
@@ -2483,7 +2483,7 @@
    }
   ],
   "help": "usage: ocpp-csms firmware history [-h] [--cp CHARGER] [--since SINCE]\n                                  [-n LIMIT] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER\n  --since SINCE\n  -n LIMIT, --limit LIMIT\n  -j, --json\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms firmware history [-h] [--cp CHARGER] [--since SINCE]\n                                  [-n LIMIT] [-j]\n"
  },
  "firmware status": {
@@ -2545,7 +2545,7 @@
    }
   ],
   "help": "usage: ocpp-csms firmware status [-h] [--cp CHARGER] [--since SINCE] [-j]\n\noptions:\n  -h, --help     show this help message and exit\n  --cp CHARGER\n  --since SINCE\n  -j, --json\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms firmware status [-h] [--cp CHARGER] [--since SINCE] [-j]\n"
  },
  "firmware update": {
@@ -2883,7 +2883,7 @@
    }
   ],
   "help": "usage: ocpp-csms profile [-h]\n                         {templates,supported,help,send,composite,clear} ...\n\npositional arguments:\n  {templates,supported,help,send,composite,clear}\n    templates           List built-in profile templates\n    supported           Show charger-advertised Smart Charging capabilities\n    help                Explain a built-in profile template\n    send                Send a built-in profile template to the charger\n    composite           Show the charger's effective composite schedule\n    clear               Clear Smart Charging profiles from the charger\n\noptions:\n  -h, --help            show this help message and exit\n",
-  "support": "help only",
+  "support": "help",
   "usage": "usage: ocpp-csms profile [-h]\n                         {templates,supported,help,send,composite,clear} ...\n"
  },
  "profile clear": {
@@ -3124,7 +3124,10 @@
    }
   ],
   "help": "usage: ocpp-csms profile help [-h] template\n\npositional arguments:\n  template    Built-in profile template name\n\noptions:\n  -h, --help  show this help message and exit\n",
-  "support": "help only",
+  "support": "catalog",
+  "templates": {
+   "max-power": "max-power\n\nSet a station-wide maximum charging power in watts.\n\nParameters:\n  --watts [watts]\n  --start [ISO-8601 datetime] (optional; default 2000-01-01T00:00:00Z)\n\nOCPP mapping:\n\nSetChargingProfile\n  connectorId: 0\n  csChargingProfiles:\n    chargingProfileId: 1\n    stackLevel: 0\n    chargingProfilePurpose: ChargePointMaxProfile\n    chargingProfileKind: Absolute\n    chargingSchedule:\n      startSchedule: 2000-01-01T00:00:00Z\n      chargingRateUnit: W\n      chargingSchedulePeriod:\n        - startPeriod: 0\n          limit: [watts]"
+  },
   "usage": "usage: ocpp-csms profile help [-h] template\n"
  },
  "profile send": {
@@ -3262,6 +3265,7 @@
   "usage": "usage: ocpp-csms profile supported [-h] [--cp CHARGER] [-j]\n"
  },
  "profile templates": {
+  "catalog": "max-power\tSet a station-wide maximum charging power in watts.",
   "exclusive": [],
   "fields": [
    {
@@ -3280,7 +3284,7 @@
    }
   ],
   "help": "usage: ocpp-csms profile templates [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
-  "support": "help only",
+  "support": "catalog",
   "usage": "usage: ocpp-csms profile templates [-h]\n"
  },
  "rating": {
@@ -4059,7 +4063,7 @@
    }
   ],
   "help": "usage: ocpp-csms rfid [-h] {edit,report,export,version,clear,cache} ...\n\npositional arguments:\n  {edit,report,export,version,clear,cache}\n    edit                Open rfid.csv in $VISUAL, $EDITOR, or nano\n    report              Report RFID transactions and energy, summarized when\n                        no tag is given\n    export              Send enabled rfid.csv entries to the charger's local\n                        authorization list\n    version             Read the charger's local authorization list version\n    clear               Clear the charger's local authorization list\n    cache               Manage the charger's authorization cache (not its\n                        local RFID list)\n\noptions:\n  -h, --help            show this help message and exit\n\nUse ocpp-csms rfid edit to open ~/ocpp-csms-data/rfid.csv (default\nlocation). If --data-dir is set, edit <data-dir>/rfid.csv instead. Columns:\nrfid,name,enabled. Without the file, all RFID tags are accepted.\n",
-  "support": "help only",
+  "support": "help",
   "usage": "usage: ocpp-csms rfid [-h] {edit,report,export,version,clear,cache} ...\n"
  },
  "rfid cache": {

@@ -419,6 +419,9 @@ def explain(db, a):
 
 
 def query(db, a):
+    if a.command in ("diagnose", "firmware history", "firmware status"):
+        from notifications import show
+        return show(db, a)
     if a.command in ("rating list", "rating show"):
         from nominal import show
         return show(db, a, status)
@@ -600,6 +603,21 @@ def main(argv, *, fixture=None):
     if a.help or not a.command or (a.command == "help" and not rest) or rest in (["-h"], ["--help"]):
         print(MATRIX["" if a.help else path]["help"], end="")
         return
+    if path in ("profile", "rfid") and not rest:
+        print(MATRIX[path]["help"], end="")
+        return
+    if path == "profile templates" and not rest:
+        print(MATRIX[path]["catalog"])
+        return
+    if path == "profile help":
+        info = argparse.ArgumentParser(prog="ocpp-csms profile help", allow_abbrev=False)
+        info.add_argument("template")
+        name = info.parse_args(rest).template
+        if name not in MATRIX[path]["templates"]:
+            print(f"error: unknown profile template: {name}")
+            return 1
+        print(MATRIX[path]["templates"][name])
+        return
     if path == "config" and fixture is None:
         from saved_diff import compare_files
         try:
@@ -630,13 +648,13 @@ def main(argv, *, fixture=None):
         print("KEY\tACCESS\tVALUE")
         print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
         return 0
-    if path not in ("rating list", "rating show", "report", "txn explain", "cp", "cps", "energy", "alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
+    if path not in ("diagnose", "firmware history", "firmware status", "rating list", "rating show", "report", "txn explain", "cp", "cps", "energy", "alerts", "faults", "transaction-soc", "explain", "txn", "reconcile", "status", "inspect", "export", "events", "reset", "close-idle-session"):
         parser.error("unsupported by Blood offline CLI")
     sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
     groups = {key: sub.add_mutually_exclusive_group() for key in map(tuple, MATRIX[path]["exclusive"])}
     for f in MATRIX[path]["fields"]:
         dest = f["dest"]
-        if dest == "help":
+        if dest == "help" or f["action"] == "_SubParsersAction":
             continue
         target = next((group for keys, group in groups.items() if dest in keys), sub)
         if path == "cp" and dest == "charger":

@@ -1,4 +1,4 @@
-# Offline command compatibility v13 (partial, #14)
+# Offline command compatibility v14 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -151,3 +151,30 @@ samples. Report timestamps identify when the snapshot was evaluated. Disconnecte
 describes the offline copy only. Explicit report selections use UTC half-open
 receipt intervals and full-session totals. Each report scan is capped at 1000
 scoped events and 1000 transactions. Historical context is inbound only.
+
+## Audit of the 57 help-only paths at v13
+
+Grouped by the first dependency to resolve. Mixed paths retain restrictions.
+
+* Local syntax and catalog (11) — `auth`, `data`, `data-transfer`, `firmware`, `rating`, `rfid cache`, `tls`, `profile`, `rfid`, `profile help`, `profile templates`
+* Recorded evidence or native projection (5) — `diagnose`, `firmware history`, `firmware status`, `reserve`, `rfid report`
+* Private files, receipts or policy (8) — `auth status`, `diagnose receipt`, `diagnose list`, `diagnose show`, `diagnose status`, `firmware check`, `rfid export`, `tls check`
+* Live authority or mutation (33) — `auth basic`, `avail`, `availability`, `capabilities`, `data reset`, `data-transfer send`, `diagnose request`, `diagnose submit`, `firmware update`, `init`, `profile clear`, `profile composite`, `profile send`, `profile supported`, `rating clear`, `rating set`, `reserve cancel`, `reserve create`, `rfid cache clear`, `rfid clear`, `rfid edit`, `rfid version`, `serve`, `start`, `tls config`, `tls disable`, `tls enable`, `tls reload`, `tls status`, `trigger`, `txn start`, `txn stop`, `unlock`
+
+At v14 bare profile and rfid display help. The two profile catalog commands
+read pinned text offline. No charging profile is constructed or sent.
+The other seven syntax groups require subcommands.
+
+Firmware history/status and diagnose (history only) require matching
+inbound notifications on a sealed snapshot, capped at 1000 matching
+action/charger rows before time filtering. Tests inject synthetic rows.
+This does not establish server ingestion, outgoing request history, file
+collection, installation success or charger support. Missing evidence exits
+2 even where classic would print an empty list.
+
+Reserve needs correlated reservation outcomes and expiry. Untagged RFID
+report needs an authoritative policy and cache snapshot. No such inference
+from past transactions is safe. Future private inputs need an owner-only,
+versioned, read-only adapter with explicit source, freshness, redaction and
+tests for absent, stale, malformed and linked files. Keep offline preflight
+separate from live checks. No controller fallback.

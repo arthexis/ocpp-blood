@@ -398,9 +398,25 @@ with tempfile.TemporaryDirectory() as work:
     assert subprocess.run(command + ["--enable-execute"], input=b"", capture_output=True).returncode == 2
     assert subprocess.run(command, input=b"x" * 131073, capture_output=True).returncode == 1
 
+    for args in ("profile", "rfid", "profile templates", "profile help max-power"):
+        compare(args)
+    for exe in (classic, blood):
+        result = subprocess.run([exe, "--data-dir", str(paths[exe]), "profile", "help", "missing"],
+                                capture_output=True, text=True, timeout=6)
+        assert result.returncode == 1 and result.stdout == "error: unknown profile template: missing\n"
+    for args in ("profile supported", "profile templates extra", "profile help",
+                 "diagnose --location invalid", "firmware history", "diagnose --list"):
+        run(blood, args, 2)
     for action, state in (("FirmwareStatusNotification", "DownloadFailed"),
                           ("DiagnosticsStatusNotification", "UploadFailed")):
         append(action, {"status": state}, {"status": state})
+    for args in ("firmware history -n 1", "firmware status --cp SIM", "diagnose --list --cp SIM"):
+        compare(args)
+        compare(args + " -j")
+    for args in ("firmware history -n 0", "diagnose --list -n 0"):
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1]
+    for args in ("firmware history -n 1001", "diagnose --cp absent", "firmware status --since 2099-01-01"):
+        run(blood, args, 2)
     compare("alerts -n 2 -j")
     compare("alerts")
     # Supplement only the private disposable copy. A normal v2 ledger cannot

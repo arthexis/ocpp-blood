@@ -1,4 +1,6 @@
 """Build-time only. Run with pinned classic installed on a disposable host."""
+from ocpp_csms.profile_templates import (format_profile_template_list,
+    format_profile_template_help, list_profile_templates)
 import argparse
 import json
 import os
@@ -30,6 +32,7 @@ def inventory(parser, path):
                                  "alerts": "bounded", "faults": "bounded",
                                  "cp": "bounded", "cps": "bounded", "energy": "bounded",
                                  "report": "bounded", "txn explain": "bounded", "rating list": "bounded", "rating show": "bounded",
+                                 "diagnose": "bounded", "firmware history": "bounded", "firmware status": "bounded",
                                  "txn": "bounded", "reconcile": "bounded",
                                  "inspect": "offline", "events": "bounded", "export": "page",
                                  "close-idle-session": "simulation only",
@@ -40,6 +43,11 @@ inventory(root, "")
 inventory(build_txn_operations_parser(), "txn")
 # Restore txn [ID] while keeping detached operation children.
 inventory(commands["txn"], "txn")
+for key in ("profile", "rfid"):
+    matrix[key]["support"] = "help"
+matrix["profile templates"].update(support="catalog", catalog=format_profile_template_list())
+matrix["profile help"].update(support="catalog", templates={
+    t.name: format_profile_template_help(t) for t in list_profile_templates()})
 Path("matrix.json").write_text(json.dumps(matrix, sort_keys=True, indent=1,
                                           default=str).replace(str(Path.home()) + "/ocpp-csms-data", "~/ocpp-csms-data") + "\n")
 print(len(matrix), "paths")
