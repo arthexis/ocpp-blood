@@ -1,4 +1,4 @@
-# Offline command compatibility v6 (partial, #14)
+# Offline command compatibility v7 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -16,7 +16,7 @@ sealed standalone Blood v2 snapshot named blood.db with private directory
 require an immutable inode. For follow, publish a complete replacement via atomic rename. Classic normally discovers
 the installed systemd data path then ~/ocpp-csms-data. Blood deliberately
 requires explicit input. Runtime reads no service configuration and has
-no control socket, installation, automatic Discover or MCP entry point.
+no control socket, installation, or automatic Discover.
 
 |Path|Observed reference and coverage|Remaining differences|
 |---|---|---|
@@ -70,3 +70,22 @@ Follow requires trusted append-only snapshots with the same source and stable
 IDs. It reopens the sealed file every 500 ms, drains at most 500 rows per batch
 and rejects a source change or cursor rollback. It cannot detect a rewritten
 prefix with unchanged source and IDs. No snapshot publisher runs here.
+
+## Read-only MCP over private stdio
+
+Run `cli/ocpp-csms-mcp --data-dir /absolute/private/snapshot` separately.
+Five read tools expose charger_list, charger_status, connector_list,
+transaction_list and event_list. No listener, enable-execute option, service
+discovery, live configuration reads or forwarded operator requests exist.
+Treat access to stdin and stdout as sensitive. Only run under the snapshot
+owner. Caller authentication and process isolation remain the operator's
+responsibility. No field or gateway integration is implied.
+
+The provider limits messages to 131072 bytes, pages to 100 items (default 20),
+SQLite values to 65536 bytes and address space to 256 MiB or a lower inherited
+limit. SQLite operations have a three-second progress deadline. A status
+request over 1000 historical notifications fails explicitly. Classic can
+instead use precomputed connector state. Results omit tags and raw payloads.
+CI compares stdio JSON-RPC messages with the pinned provider in default
+read-only mode, including invalid requests and rejected execution. The
+79 CLI parser paths remain separate from this protocol.

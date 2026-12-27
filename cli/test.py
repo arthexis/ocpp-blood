@@ -304,6 +304,41 @@ with tempfile.TemporaryDirectory() as work:
         compare(args)
     one = json.loads(run(blood, f"export --after {first-1} --limit 1 -j"))["data"]
     assert one["energy"] == [] and one["transactions"][0]["live_energy_wh"] == 1200
+    # Compare actual stdio transcripts. Neither process is given any execute option.
+    def rpc(method, params=None):
+        return dict(jsonrpc="2.0", method=method, params=params or {}, id=1)
+
+    calls = [rpc("initialize"), {"jsonrpc": "2.0", "method": "notifications/initialized"},
+             rpc("tools/list"), rpc("missing"), dict(jsonrpc="2.0", method="initialize", id=False)]
+    for name, args in [("charger_list", {}), ("charger_status", {"charge_point_id": "SIM"}),
+                       ("connector_list", {"charge_point_id": "SIM"}),
+                       ("transaction_list", {"charge_point_id": "SIM", "limit": 1}),
+                       ("event_list", {"charge_point_id": "SIM", "limit": 4, "before_id": 5}),
+                       ("event_list", {"charge_point_id": "SIM"}),
+                       ("event_list", {"charge_point_id": "none"}),
+                       ("charger_status", {"charge_point_id": " "}),
+                       ("event_list", {"charge_point_id": "SIM", "limit": True}),
+                       ("transaction_list", {"charge_point_id": "SIM", "before_id": 0}),
+                       ("charger_list", {"extra": 1}), ("unknown", {}), ("remote_start", {})]:
+        calls.append(rpc("tools/call", dict(name=name, arguments=args)))
+    wire = "".join(json.dumps(r) + "\n" for r in calls)
+
+    def transcript(exe):
+        proc = subprocess.run([exe + "-mcp", "--data-dir", str(paths[exe])], input=wire,
+                              capture_output=True, text=True, timeout=12, check=True)
+        assert "SYNTH" not in proc.stdout and "payload_json" not in proc.stdout
+        replies = [json.loads(line) for line in proc.stdout.splitlines()]
+        for reply in replies:
+            for item in reply.get("result", {}).get("content", []):
+                item["text"] = json.loads(item["text"])
+        assert len(replies) == len(calls) - 1
+        return replies
+    for expected, actual in zip(transcript(classic), transcript(blood), strict=True):
+        assert expected == actual, (expected, actual)
+    command = [blood + "-mcp", "--data-dir", str(paths[blood])]
+    assert subprocess.run(command + ["--enable-execute"], input=b"", capture_output=True).returncode == 2
+    assert subprocess.run(command, input=b"x" * 131073, capture_output=True).returncode == 1
+
     for action, state in (("FirmwareStatusNotification", "DownloadFailed"),
                           ("DiagnosticsStatusNotification", "UploadFailed")):
         append(action, {"status": state}, {"status": state})

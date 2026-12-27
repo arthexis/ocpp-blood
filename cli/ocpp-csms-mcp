@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Offline read-only MCP over local stdio. No control transport."""
+import argparse
+from contextlib import closing
+import json
+from pathlib import Path
+import resource
+import runpy
+import sqlite3
+import sys
+import time
+
+cli = runpy.run_path(str(Path(__file__).resolve().with_name("ocpp-csms")))
+MAX_BYTES = 131072
+PAGED = {"transaction_list", "event_list"}
+DISABLED = {"remote_start", "remote_stop", "reset", "change_configuration", "get_configuration",
+            "change_availability", "clear_cache", "unlock_connector", "trigger_message"}
+TOOLS = {
+    "charger_list": "List recorded charge points on this CSMS; no OCPP traffic.",
+    "charger_status": "Read recorded charger and connector observations; no OCPP traffic.",
+    "connector_list": "Read recorded connector observations for a charge point; no OCPP traffic.",
+    "transaction_list": "List recorded transaction summaries by descending transaction ID, without RFID or payloads.",
+    "event_list": "List recorded OCPP event metadata by descending evidence ID, without payloads or RFID.",
+}
+
+
+class Failure(Exception):
+    pass
+
+
+def describe(name):
+    fields = {}
+    if name != "charger_list":
+        fields["charge_point_id"] = dict(type="string", minLength=1, maxLength=256)
+    required = list(fields)
+    if name in PAGED:
+        fields.update(limit=dict(type="integer", minimum=1, maximum=100, default=20),
+                      before_id=dict(type="integer", minimum=1, maximum=2**63-1))
+    schema = dict(type="object", properties=fields, required=required, additionalProperties=False)
+    return dict(name=name, description=TOOLS[name], inputSchema=schema,
+                annotations=dict(readOnlyHint=True, destructiveHint=False))
+
+
+def validate(name, args):
+    if not isinstance(name, str) or not isinstance(args, dict):
+        raise Failure("invalid_arguments")
+    if name in DISABLED:
+        raise Failure("execute_disabled")
+    if name not in TOOLS:
+        raise Failure("unknown_tool")
+    schema = describe(name)["inputSchema"]
+    if set(args) - schema["properties"].keys() or not set(schema["required"]) <= args.keys():
+        raise Failure("invalid_arguments")
+    for key, value in args.items():
+        if key == "charge_point_id":
+            valid = isinstance(value, str) and value.strip() and len(value) <= 256
+        else:
+            valid = type(value) is int and 1 <= value <= schema["properties"][key]["maximum"]
+        if not valid:
+            raise Failure("invalid_arguments")
+
+
+def page(db, name, cp, n, before):
+    if not db.execute("SELECT 1 FROM events WHERE charger_id=? UNION ALL "
+                      "SELECT 1 FROM transactions WHERE charger_id=? LIMIT 1", (cp, cp)).fetchone():
+        raise Failure("charge_point_not_found")
+    if name == "event_list":
+        key = "id"
+        source = """SELECT id,received_at,action,'in' AS direction,nullif(transaction_id,0) AS transaction_id,
+                    json_extract(payload_json,'$.timestamp') AS charger_timestamp FROM events"""
+    else:
+        key = "transaction_id"
+        source = """SELECT transaction_id,connector_id,state,started_at,stopped_at,
+                    start_received_at,stop_received_at,last_activity_at FROM transactions"""
+    rows = db.execute(source + f" WHERE charger_id=? AND (? IS NULL OR {key}<?) ORDER BY {key} DESC LIMIT ?",
+                      (cp, before, before, n+1)).fetchall()
+    items = [dict(r) for r in rows[:n]]
+    return dict(source="stored_evidence", charge_point_id=cp, items=items,
+                next_before_id=items[-1][key] if len(rows) > n else None)
+
+
+def summary(db, name, cp):
+    # Bound connector evidence before materializing status. No execute option.
+    count = db.execute("""SELECT count(*) FROM (SELECT 1 FROM events
+        WHERE action='StatusNotification' AND (? IS NULL OR charger_id=?) LIMIT 1001)""",
+                       (cp, cp)).fetchone()[0]
+    if count > 1000:
+        raise Failure("result_limit_exceeded")
+    items = cli["status"](db, cp)["chargers"]
+    total = sum(1 + int(x["transaction"] is not None and x["status"] is not None)
+                for c in items for x in c["connectors"])
+    if len(items) > 100 or total > 1000:
+        raise Failure("result_limit_exceeded")
+    result = dict(source="stored_evidence", server="stopped")
+    chargers = [dict(charge_point_id=c["id"], connected=None, activity="unknown", availability="unknown",
+                     last_seen=c["last_seen"], status=c["status"], derived_status=c["derived_status"],
+                     error_code=c["error_code"]) for c in items]
+    if name == "charger_list":
+        return dict(result, chargers=chargers)
+    if len(items) != 1:
+        raise Failure("charge_point_not_found")
+    if len(items[0]["connectors"]) > 100:
+        raise Failure("result_limit_exceeded")
+    result["connectors"] = []
+    for c in items[0]["connectors"]:
+        tx = c["transaction"] or {}
+        result["connectors"].append(dict(connector_id=c["id"], status=c["status"],
+            derived_status=c["derived_status"], error_code=c["error_code"],
+            transaction_id=tx.get("id"), started_at=tx.get("started_at")))
+    if name == "charger_status":
+        result["charger"] = chargers[0]
+    else:
+        result["charge_point_id"] = cp
+    return result
+
+
+def invoke(directory, params):
+    if not isinstance(params, dict):
+        raise Failure("invalid_arguments")
+    name, args = params.get("name"), params.get("arguments", {})
+    validate(name, args)
+    cp = args.get("charge_point_id")
+    deadline = time.monotonic() + 3
+    with closing(cli["snapshot"](directory)) as db:
+        db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 65536)
+        db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
+        if name in PAGED:
+            return page(db, name, cp, args.get("limit", 20), args.get("before_id"))
+        return summary(db, name, cp)
+
+
+def content(value, error=False):
+    return dict(content=[dict(type="text", text=json.dumps(value, allow_nan=False))], isError=error)
+
+
+def dispatch(directory, request):
+    reply = dict(jsonrpc="2.0", id=None)
+    if not isinstance(request, dict) or request.get("jsonrpc") != "2.0":
+        return dict(reply, error=dict(code=-32600, message="Invalid request"))
+    if "id" not in request:
+        return None
+    rid = request["id"]
+    if type(rid) not in (int, str) or isinstance(rid, str) and len(rid) > 128:
+        return dict(reply, error=dict(code=-32600, message="Invalid request ID"))
+    reply["id"] = rid
+    method, params = request.get("method"), request.get("params", {})
+    if method == "initialize" and isinstance(params, dict):
+        result = dict(protocolVersion="2025-03-26", capabilities={"tools": {}},
+                      serverInfo=dict(name="ocpp-csms-mcp", version="0.1.0"))
+    elif method == "tools/list":
+        result = dict(tools=[describe(name) for name in TOOLS])
+    elif method == "tools/call":
+        try:
+            result = content(invoke(directory, params))
+        except Failure as exc:
+            result = content(dict(error=str(exc)), True)
+        except (OSError, sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            result = content(dict(error="evidence_unavailable"), True)
+    else:
+        return dict(reply, error=dict(code=-32601, message="Method not found"))
+    return dict(reply, result=result)
+
+
+def main():
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--data-dir", type=Path, required=True)
+    directory = parser.parse_args().data_dir
+    if not directory.is_absolute():
+        parser.error("--data-dir must be absolute")
+    soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+    cap = min(i for i in (soft, hard, 256 * 1024**2) if i != resource.RLIM_INFINITY)
+    resource.setrlimit(resource.RLIMIT_AS, (cap, hard))
+    while line := sys.stdin.buffer.readline(MAX_BYTES+1):
+        if len(line) > MAX_BYTES:
+            return 1
+        try:
+            reply = dispatch(directory, json.loads(line))
+            if reply is None:
+                continue
+            encoded = json.dumps(reply, allow_nan=False).encode() + b"\n"
+            if len(encoded) > MAX_BYTES:
+                reply["result"] = content(dict(error="result_limit_exceeded"), True)
+                encoded = json.dumps(reply).encode() + b"\n"
+            sys.stdout.buffer.write(encoded)
+            sys.stdout.buffer.flush()
+        except (ValueError, TypeError, RecursionError, MemoryError):
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
