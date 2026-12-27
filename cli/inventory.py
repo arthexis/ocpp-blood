@@ -33,7 +33,7 @@ def inventory(parser, path):
                                  "txn": "bounded", "reconcile": "bounded",
                                  "inspect": "offline", "events": "bounded", "export": "page",
                                  "close-idle-session": "simulation only",
-                                 "reset": "simulation only", "config": "simulation only"}.get(path, "help only"))
+                                 "reset": "simulation only", "config": "saved diff only"}.get(path, "help only"))
 
 
 inventory(root, "")

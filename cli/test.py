@@ -550,3 +550,37 @@ print("SIM-only operation contracts checked")
 
 from lab_capture_test import check_capture
 check_capture(classic, blood)
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    left, right = folder / "left.json", folder / "right.json"
+    def save_snapshot(path, values):
+        path.write_text(json.dumps(dict(charger="SIM", configuration=[
+            dict(key=k, value=v, readonly=False) for k, v in values])))
+        path.chmod(0o600)
+    save_snapshot(left, [("API-Key", "CANARY-A"), ("HeartbeatInterval", "60"), ("Model", "A")])
+    save_snapshot(right, [("API-Key", "CANARY-B"), ("HeartbeatInterval", "60"), ("Model", "A")])
+
+    def diff_pair(code):
+        for flags in ([], ["-j"]):
+            outputs = []
+            for exe in (classic, blood):
+                proc = subprocess.run([exe, "--data-dir", tmp, "config", "diff", str(left), str(right), *flags],
+                                      capture_output=True, text=True, timeout=10)
+                assert "CANARY" not in proc.stdout + proc.stderr
+                assert proc.returncode == code, (exe, proc.returncode)
+                outputs.append(proc.stderr.splitlines()[-1] if code == 2 else proc.stdout)
+            assert outputs[0] == outputs[1], outputs
+
+    diff_pair(0)
+    save_snapshot(right, [("API-Key", "CANARY-B"), ("HeartbeatInterval", "90"), ("New", "one")])
+    diff_pair(1)
+    save_snapshot(right, [("Model", "A"), ("Model", "B")])
+    diff_pair(2)
+    for argv in ([], [str(left)], ["--show-sensitive", str(left), str(right)]):
+        assert subprocess.run([blood, "config", "diff", *argv], capture_output=True, timeout=6).returncode == 2
+    right.unlink()
+    right.symlink_to(left)
+    assert subprocess.run([blood, "config", "diff", str(left), str(right)],
+                          capture_output=True, timeout=6).returncode == 2
+print("Saved-only configuration comparison checked")
