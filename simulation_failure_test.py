@@ -9,7 +9,8 @@ from contextlib import closing
 from pathlib import Path
 
 
-def test(root):
+def test(root, mutate=False):
+    root.mkdir(mode=0o700, exist_ok=True)
     output = root / "short.json"
     db = root / "short.json.run/soak/lab.db"
     cmd = [sys.executable, "simulation.py", sys.argv[1], "--seconds", "4",
@@ -22,11 +23,14 @@ def test(root):
                     with closing(sqlite3.connect(db)) as conn:
                         if conn.execute("SELECT 1 FROM sqlite_master WHERE name='events'").fetchone():
                             # Corrupt a synthetic meter action only after a stop is recorded.
-                            conn.execute("""CREATE TRIGGER spoil AFTER INSERT ON events
+                            sql = """CREATE TRIGGER spoil AFTER INSERT ON events
                                 WHEN NEW.action='StopTransaction' BEGIN
                                 UPDATE events SET action='Heartbeat'
                                 WHERE action='MeterValues' AND charger_id=NEW.charger_id;
-                                END""")
+                                END"""
+                            if mutate:
+                                sql = sql.replace("action='Heartbeat'", "payload_json='{}'")
+                            conn.execute(sql)
                             conn.commit()
                             break
                 time.sleep(.02)
@@ -37,7 +41,8 @@ def test(root):
     assert proc.returncode != 0 and b"PASS simulation" not in stdout, stderr
     result = json.loads(output.read_text())
     assert result["status"] == "failed" and result["phase"] == "soak", result
-    assert result["error"] == "missing or duplicate meter IDs", (result, stderr)
+    expected = "meter payload or ordering mismatch" if mutate else "missing or duplicate meter IDs"
+    assert result["error"] == expected, (result, stderr)
     assert "soak" not in result
     with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
@@ -52,6 +57,7 @@ if __name__ == "__main__":
     root = Path(sys.argv[2]).resolve()
     root.mkdir(mode=0o700)
     test(root)
+    test(root / "mutation", True)
     output = root / "blocked.json"
     cmd = [sys.executable, "simulation.py", sys.argv[1], "--seconds", "604800",
            "--output", str(output)]

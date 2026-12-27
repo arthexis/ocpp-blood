@@ -188,6 +188,25 @@ async def faults(binary, root):
     verify(db, {"LOSS": tx}, 1, retries=1)
 
 
+def meter_digest_step(digest, uid, payload):
+    digest.update(json.dumps([str(uid), payload], sort_keys=True,
+                             separators=(",", ":")).encode() + b"\n")
+
+
+def check_meter_streams(db, sent):
+    # Stream the evidence in arrival order, independent of station interleaving.
+    actual = {cp: hashlib.sha256() for cp in sent}
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+        for cp, uid, payload in conn.execute(
+                "SELECT charger_id,unique_id,payload_json FROM events "
+                "WHERE action='MeterValues' ORDER BY id"):
+            meter_digest_step(actual[cp], uid, json.loads(payload))
+    expected = {cp: h.hexdigest() for cp, h in sent.items()}
+    check({cp: h.hexdigest() for cp, h in actual.items()} == expected,
+          "meter payload or ordering mismatch")
+    return expected
+
+
 async def soak(binary, root, seconds):
     stations = {}
     samples = 0
@@ -199,6 +218,7 @@ async def soak(binary, root, seconds):
                 await call(ws, BOOT, "boot")
                 await call(ws, STATUS, "ready")
                 stations[cp] = (await call(ws, START, "start", timestamp=datetime.now(UTC).isoformat()))["transactionId"]
+            sent = {cp: hashlib.sha256() for cp in peers}
             start = clock()
             first = metrics(pid)
             peak = first["rss_bytes"]
@@ -212,6 +232,9 @@ async def soak(binary, root, seconds):
                     {"value": str(100 + samples), "unit": "Wh"}]}]
                 await asyncio.gather(*(call(ws, METER, samples, transactionId=stations[cp],
                                             meterValue=sample) for cp, ws in peers.items()))
+                for cp in peers:
+                    meter_digest_step(sent[cp], samples, dict(METER[3],
+                                      transactionId=stations[cp], meterValue=sample))
                 samples += 1
                 current = metrics(pid)
                 peak = max(peak, current["rss_bytes"])
@@ -226,7 +249,8 @@ async def soak(binary, root, seconds):
                 await call(ws, STOP, "stop", transactionId=stations[cp], meterStop=100+samples,
                            timestamp=datetime.now(UTC).isoformat())
     verify(db, stations, samples)
-    return dict(continuous_seconds=elapsed, endurance_168h=seconds >= 604800 and elapsed >= 604800,
+    return dict(meter_sha256=check_meter_streams(db, sent),
+                continuous_seconds=elapsed, endurance_168h=seconds >= 604800 and elapsed >= 604800,
                 chargers=len(peers), samples_per_station=samples, peak_sampled_rss=peak,
                 first=first, last=current)
 

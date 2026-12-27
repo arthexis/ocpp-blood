@@ -326,7 +326,8 @@ Two trials per engine in ABBA order each use a new ledger, one charger,
 uses real ChargePointSession handlers and EventStore over WebSockets.
 Compare response digests after removing boot time and the allocated
 transaction ID. Check ownership and transaction counts separately.
-Repeat the acknowledged meter recovery test after a forced SIGKILL.
+Recover an acknowledged meter reading after a forced SIGKILL. Verify the
+soak's per-station ordered meter payload digests against the sent stream.
 The simulator is outside measured server processes. Each trial verifies
 the final transaction and inbound evidence after process termination.
 
