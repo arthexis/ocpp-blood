@@ -1,6 +1,5 @@
 """Disposable client/observer contract. No modifications to the classic loader."""
 import asyncio
-import json
 import os
 import sys
 import tempfile
@@ -38,8 +37,12 @@ async def exercise(root, mode):
         # transaction selection, framing and FIFO delivery. No production switch.
         class Fixture(arm.Trial):
             def check(self):
-                if self.failed.is_set() or absent(self.directory) != identity:
-                    raise ValueError
+                try:
+                    if self.failed.is_set() or absent(self.directory) != identity:
+                        raise ValueError
+                except (ValueError, OSError):
+                    self.failed.set()
+                    raise
 
         observer = root / "observer"
         observer.mkdir()
@@ -68,18 +71,29 @@ async def exercise(root, mode):
             assert trial.types == dict(Authorize=0, StartTransaction=1, MeterValues=1,
                                        StopTransaction=1)
             if mode == "drift":
-                for kind in ("file", "symlink"):
+                for kind in ("file", "empty", "symlink"):
+                    probe = Fixture("LAB", root, observer)
                     if kind == "file":
                         policy.write_text("TEST,Example,false\n")
+                    elif kind == "empty":
+                        policy.touch()
                     else:
                         policy.symlink_to(root / "missing")
                     try:
-                        trial.check()
+                        probe.check()
                     except ValueError:
                         pass
                     else:
                         raise AssertionError("drift accepted")
                     policy.unlink()
+                    assert probe.failed.is_set()
+                    try:
+                        probe.check()
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError("drift reset")
+                assert (await exchange(ws, [2,"still","Heartbeat",{}]))[0] == 3
                 print("PASS appearance and dangling symlink abort comparison")
                 return
             if mode == "wrong":

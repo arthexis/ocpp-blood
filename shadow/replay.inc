@@ -148,11 +148,11 @@ int main(int argc, char** argv) {
             } else
 #endif
             {
-            require(paired || (dir && dir[0]=='/'));
-            string path = paired ? string(argv[2]) : string(dir)+"/rfid.csv";
-            char header[80];
-            require(bool(std::cin.getline(header,sizeof header)) && std::cin.gcount()==70);
-            require(freeze_policy(path,header));
+                require(paired || (dir && dir[0]=='/'));
+                string path = paired ? string(argv[2]) : string(dir)+"/rfid.csv";
+                char header[80];
+                require(bool(std::cin.getline(header,sizeof header)) && std::cin.gcount()==70);
+                require(freeze_policy(path,header));
             }
             pipe = true;
         }

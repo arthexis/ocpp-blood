@@ -130,6 +130,7 @@ if [[ $arch == x86_64 && ${GITHUB_ACTIONS:-} == true ]]; then
     echo "source=$SOURCE_HEAD checkout=$(git rev-parse HEAD) run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
     echo "Blood generic C++ x86-64 baseline=$baseline observer=$observer classic=$publisher"
     sha256sum ocpp-shadow windows.txt simulation.json "$work/$baseline.tgz" "$work/$observer.tgz"
+    echo "BLOOD_CPU=generic -march=x86-64 -mtune=generic -DOCPP_ABSENT_V1"
     cat /etc/os-release
     dpkg-query -W
     ldd ocpp-shadow
