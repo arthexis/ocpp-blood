@@ -328,6 +328,41 @@ with tempfile.TemporaryDirectory() as work:
         compare(args)
     for args in ("energy -c -1", "energy --since invalid", "energy --since 2026-01-02 --until 2026-01-01", "cp"):
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
+    for args in (f"txn explain {tx}", f"txn explain {open_id} -j",
+                 f"txn explain {open_id} --context 5 --verbose", f"txn explain {tx} --context 5 -j",
+                 "rating list", "rating list --json", "rating show --cp SIM"):
+        compare(args)
+    for args in ("txn explain 99999", "txn explain -1", "txn explain 1 --context 1441",
+                 "rating show --connector 0", "report --since 2026-01-02 --until 2026-01-01"):
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
+    for directory in paths.values():
+        metadata = directory / "charger-ratings.json"
+        metadata.write_text(json.dumps({"SIM": {"default_w": 22000, "connectors": {"1": 7400}}}))
+        metadata.chmod(0o600)
+    for args in ("rating show --cp SIM --connector all", "rating show --json", "rating list",
+                 "rating show --cp missing --json", "rating list --json", "export -j"):
+        compare(args)
+    for directory in paths.values():
+        (directory / "charger-ratings.json").unlink()
+    for operation in ("rating clear --cp SIM", "rating set --power-kw 9 --cp SIM", "capabilities"):
+        run(blood, operation, 2)
+    metadata = paths[blood] / "charger-ratings.json"
+    metadata.symlink_to(file)
+    run(blood, "rating list", 2)
+    metadata.unlink()
+
+    for selection in ("legacy", "start", "completion", "activity"):
+        args = f"report --since 2000-01-01 --until 2099-01-01 --selection {selection} --cp SIM"
+        reports = []
+        for exe in (classic, blood):
+            report = json.loads(run(exe, args + " -j"))
+            health = report["data"]["current_health"]
+            assert health.pop("as_of")
+            reports.append(report)
+        assert reports[0] == reports[1], reports
+        def report_lines(exe):
+            return [line for line in run(exe, args).splitlines() if not line.startswith("Current charger health (as of ")]
+        assert report_lines(classic) == report_lines(blood)
     # Compare actual stdio transcripts. Neither process is given any execute option.
     def rpc(method, params=None):
         return dict(jsonrpc="2.0", method=method, params=params or {}, id=1)

@@ -1,4 +1,4 @@
-# Offline command compatibility v11 (partial, #14)
+# Offline command compatibility v12 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -24,6 +24,9 @@ no control socket, installation, or automatic Discover.
 |--version|2, unrecognized. Package version 0.1.0|No invented version verb|
 |cp, cps|Human charger detail/list, status/v1 JSON and charging filter|Same offline storage and policy differences as status|
 |energy|Completed meter deltas, power freshness and normalized series, text or energy/v1|Up to 1000 scoped meter events, completed rows and returned samples each. No live query|
+|txn explain|Observed transaction evidence, findings, context, verbose and JSON|No inferred physical outcome, no runtime event table|
+|report|Legacy, start, completion and activity periods, text and report/v1|Health is a stopped snapshot, never live. Only stored inbound alerts|
+|rating list, rating show|Owner-only charger-ratings.json in the snapshot directory, text and JSON|No edit operations. Metadata must be supplied explicitly|
 |status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live or transaction inference. Latest accepted connector notifications only. Human table and per-charger detail, with private snapshot path and explicit unknown policy|
 |inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Offline transaction evidence. Live/deep and warnings unverified|
 |events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. Compact adjacent meter requests show no inferred responses. No unlimited output|
@@ -135,3 +138,16 @@ need a separate production decision. No advertised MCP tools were added.
 All 79 Blood help paths are executed in CI. Usage and help text are compared
 with the regenerated reference after whitespace normalization. Help-only and
 simulation-only commands must fail closed through the public CLI.
+
+## Coverage calculation
+
+17/79 paths provide bounded offline reads, 3/79 support simulation only,
+2/79 are help entry points, 57/79 offer help only. Each path counts once.
+These counts measure route availability, not flag coverage or field acceptance.
+Capabilities requires live GetConfiguration in classic and remains unavailable.
+Ratings must be a private regular file of at most 64 KiB. A missing file means
+no nominal rating configured in this copy. No rated power is derived from meter
+samples. Report timestamps identify when the snapshot was evaluated. Disconnected
+describes the offline copy only. Explicit report selections use UTC half-open
+receipt intervals and full-session totals. Each report scan is capped at 1000
+scoped events and 1000 transactions. Historical context is inbound only.

@@ -29,6 +29,7 @@ def inventory(parser, path):
                                  "explain": "bounded", "transaction-soc": "bounded",
                                  "alerts": "bounded", "faults": "bounded",
                                  "cp": "bounded", "cps": "bounded", "energy": "bounded",
+                                 "report": "bounded", "txn explain": "bounded", "rating list": "bounded", "rating show": "bounded",
                                  "txn": "bounded", "reconcile": "bounded",
                                  "inspect": "offline", "events": "bounded", "export": "page",
                                  "close-idle-session": "simulation only",
