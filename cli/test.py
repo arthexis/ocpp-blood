@@ -398,6 +398,8 @@ with tempfile.TemporaryDirectory() as work:
     assert subprocess.run(command + ["--enable-execute"], input=b"", capture_output=True).returncode == 2
     assert subprocess.run(command, input=b"x" * 131073, capture_output=True).returncode == 1
 
+    for group in ("auth", "data", "data-transfer", "firmware", "rating", "rfid cache", "tls"):
+        assert run(classic, group, 2) == run(blood, group, 2), group
     compare("rfid report SYNTH")
     compare("rfid report ABSENT")
     policy = paths[blood] / "rfid.csv"

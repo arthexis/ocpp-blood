@@ -608,6 +608,14 @@ def main(argv, *, fixture=None):
     if a.help or not a.command or (a.command == "help" and not rest) or rest in (["-h"], ["--help"]):
         print(MATRIX["" if a.help else path]["help"], end="")
         return
+    if not rest and path in ("auth", "data", "data-transfer", "firmware", "rating", "rfid cache", "tls"):
+        # Rebuild only the required selector. No operational child handlers.
+        group = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False)
+        field = next(f for f in MATRIX[path]["fields"] if f["action"] == "_SubParsersAction")
+        choices = group.add_subparsers(dest=field["dest"], required=True)
+        for name in field["choices"]:
+            choices.add_parser(name)
+        group.parse_args([])
     if path in ("profile", "rfid") and not rest:
         print(MATRIX[path]["help"], end="")
         return

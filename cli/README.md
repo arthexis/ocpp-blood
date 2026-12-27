@@ -163,7 +163,8 @@ Grouped by the first dependency to resolve. Mixed paths retain restrictions.
 
 At v14 bare profile and rfid display help. The two profile catalog commands
 read pinned text offline. No charging profile is constructed or sent.
-The other seven syntax groups require subcommands.
+The other seven syntax groups require subcommands. Their missing-selector
+errors are compared verbatim and remain counted as help only.
 
 Firmware history/status and diagnose (history only) require matching
 inbound notifications on a sealed snapshot, capped at 1000 matching
