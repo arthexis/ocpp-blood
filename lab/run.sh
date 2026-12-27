@@ -36,4 +36,6 @@ for name in hello json; do
     if [[ $name-$mode == hello-generic ]]; then grep -Fx ok "$work/output"; fi
   done
 done
+sha256sum frames.jsonl
+wc -l frames.jsonl
 python3 lab/compare.py
