@@ -3,6 +3,7 @@
 import argparse
 import time
 from config_evidence import configuration_history
+from human import print_status
 from diagnostics import diagnostics
 from datetime import timedelta
 from itertools import groupby
@@ -213,6 +214,14 @@ def render(page, detail=False, verbose=False, local=False):
 
     def group_key(r):
         p = r["payload"]
+        if not verbose and r["action"] == "MeterValues" and r["rfid"] is None:
+            cid, samples, tx = p.get("connector_id"), p.get("meter_value"), p.get("transaction_id")
+            stored = r["transaction_id"]
+            if (not set(p) - {"connector_id", "meter_value", "transaction_id"}
+                    and type(cid) is int and cid >= 0 and isinstance(samples, list) and samples
+                    and all(isinstance(x, dict) and x for x in samples)
+                    and (tx is None or type(tx) is int and stored in (None, tx))):
+                return ("meter", r["charger_id"], cid, stored if tx is None else tx)
         if verbose or r["transaction_id"] is not None or r["rfid"] is not None:
             return r["id"]
         if r["action"] == "Heartbeat" and not p:
@@ -262,8 +271,10 @@ def render(page, detail=False, verbose=False, local=False):
                     keys = ("vendor_id", "vendor_error_code", "timestamp")
             elif action in ("StartTransaction", "StopTransaction"):
                 keys = ("reason", "meter_start", "meter_stop")
-            elif action == "MeterValues":
-                unsupported()
+            elif action == "MeterValues" and len(items) > 1:
+                if tx is None and payload.get("transaction_id") is not None:
+                    parts.append(f"tx={payload['transaction_id']}")
+                parts.append("requests (responses not established)")
             parts.extend(f"{k}={payload[k]}" for k in keys if payload.get(k) not in (None, ""))
             if len(items) > 1:
                 stamp += "–" + timestamp(items[-1])
@@ -415,12 +426,12 @@ def query(db, a):
     if a.command == "explain":
         return explain(db, a)
     if a.command == "txn":
-        return transactions(db, a)
+        return transactions(db, a, render)
     if a.command == "events":
         return events(db, a)
     if a.command == "status":
         if not a.json:
-            unsupported()
+            return print_status(status(db, a.charger, a.charging), a)
         return emit(dict(schema="ocpp-csms/status/v1", data=status(db, a.charger, a.charging)))
     if a.command in ("inspect", "reconcile"):
         active = {}

@@ -71,7 +71,7 @@ def select(db, a):
     if a.transaction_id is not None and any((a.active, a.last, a.charger, a.connector is not None,
             a.id_tag, a.since, a.until, a.between, a.at, a.today, a.limit, a.no_limit)):
         raise ValueError("transaction ID cannot be combined with list filters or selectors")
-    if a.events or a.no_limit or (a.limit or 0) > MAX_ROWS:
+    if a.no_limit or (a.limit or 0) > MAX_ROWS:
         raise ValueError("unsupported by Blood offline CLI")
     lower, upper = bounds(a)
     clauses, values = ["1"], []
@@ -97,13 +97,13 @@ def select(db, a):
     if items:
         meters = db.execute("""SELECT e.* FROM events e JOIN transactions t
             ON t.charger_id=e.charger_id AND t.transaction_id=e.transaction_id
-            WHERE e.action='MeterValues'""")
+            WHERE e.action='MeterValues' ORDER BY e.id""")
         for r in bounded(meters):
             item = items.get((r["charger_id"], r["transaction_id"]))
             if not item:
                 continue
             if not a.json:
-                raise ValueError("meter summaries require --json in Blood")
+                item.setdefault("meters", []).append((r["received_at"], json.loads(r["payload_json"]).get("meterValue", [])))
             stamps = [r["received_at"]] if a.receive_time else [
                 m["timestamp"] for m in json.loads(r["payload_json"]).get("meterValue", [])]
             for value in stamps:
@@ -115,7 +115,8 @@ def select(db, a):
     return selected[:MAX_ROWS if a.active else 1 if a.last else a.limit or 20]
 
 
-def transactions(db, a):
+def transactions(db, a, render):
+    from human import detail, output, summarize
     rows = select(db, a)
     if a.json:
         for item in rows:
@@ -125,7 +126,19 @@ def transactions(db, a):
         return
     if a.transaction_id is not None:
         if rows:
-            raise ValueError("transaction detail requires --json in Blood")
+            lines = detail(rows[0], a)
+            if a.events:
+                events = db.execute("""SELECT * FROM events WHERE transaction_id=?
+                    ORDER BY received_at,id LIMIT 1000""", (a.transaction_id,)).fetchall()
+                if any(row["charger_id"] != rows[0]["charger_id"] for row in events):
+                    raise ValueError("ambiguous transaction owner")
+                lines.append("")
+                if events:
+                    lines.extend((f"Transaction {a.transaction_id} OCPP events", ""))
+                    lines.extend(render(events, local=a.local_time))
+                else:
+                    lines.append("No matching events.")
+            return output(lines)
         print(f"Transaction {a.transaction_id} not found.")
         return
     if not rows:
@@ -135,10 +148,11 @@ def transactions(db, a):
     for item in rows:
         at = item["last_activity_at"]
         label = (at.astimezone() if a.local_time else at).isoformat(timespec="minutes")
-        energy = item["energy_wh"]
+        meter = summarize(item, a.receive_time)
+        energy = meter["energy"]
         table.append((str(item["id"]), item["state"], item["charger_id"], str(item["connector_id"]),
                       item["rfid"] or "-", "-" if energy is None else f"{energy / 1000:.2f}",
-                      "- -", label if a.local_time else label.replace("+00:00", "Z")))
+                      meter["soc"], label if a.local_time else label.replace("+00:00", "Z")))
     if any(not cell.isprintable() for row in table for cell in row):
         raise ValueError("invalid transaction display value")
     widths = [max(map(len, column)) for column in zip(*table)]

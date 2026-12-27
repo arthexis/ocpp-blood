@@ -1,4 +1,4 @@
-# Offline command compatibility v8 (partial, #14)
+# Offline command compatibility v9 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -22,14 +22,14 @@ no control socket, installation, or automatic Discover.
 |---|---|---|
 |help, -h, --help|0, reference text, width 80|Static help, normalized home, no general option abbreviation|
 |--version|2, unrecognized. Package version 0.1.0|No invented version verb|
-|status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live or transaction inference. Latest accepted connector notifications only. Human output blocked|
+|status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live or transaction inference. Latest accepted connector notifications only. Human table and per-charger detail, with private snapshot path and explicit unknown policy|
 |inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Offline transaction evidence. Live/deep and warnings unverified|
-|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. No compact MeterValues or unlimited|
+|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. Compact adjacent meter requests show no inferred responses. No unlimited output|
 |transaction-soc|Bounded historical SoC for one exact charger and transaction, ocpp-csms/transaction-soc/v1|Native source ID. A single valid reading gives only an end value|
-|explain|Read-only text around an instant or inside an explicit interval|Same compact event limitations, last 1000 records|
+|explain|Read-only text around an instant or inside an explicit interval|Latest 1000 records, inbound only|
 |events --follow|Initial history and ordered batches, JSONL, raw JSONL or text. Ctrl+C exits 0|Lab copies only. No runtime event table|
 |alerts, faults|Inbound fault, emergency, diagnostic and firmware evidence. Text and JSON|No runtime connectivity or outbound authorization observations|
-|txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|No timeline, human ID detail, unbounded scans or text meter summaries|
+|txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|Text detail, meter summaries and bounded --events timeline. No unbounded scans|
 |reconcile|Physical connector text and JSON with open IDs|Overlapping active sessions on a connector rejected|
 |export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time. Transaction projections, energy, telemetry, fingerprints. Separate --config-history only on lab evidence|
 |reset|Public CLI exits 2. In-process fixture compares Soft/Hard request, Accepted 0, rejection, timeout, denied or unconfirmed 1|No production authorization or transport. No retry. No MCP parity claim|
@@ -102,3 +102,9 @@ cursor even when omitted. Redaction follows the pinned classic key policy.
 No live capture, import command or ordinary export backfill is implied.
 Production would require a separately reviewed correlation and retention
 design with secrets removed before persistence.
+
+Text transaction detail names the real Blood archive path. Differential tests
+compare the remainder with classic and check the native path separately.
+The default status table identifies local schema and policy state rather than
+claiming classic storage or authorizations. The terminal formatter rejects
+non-printable evidence. Live estimates use register deltas, never power.
