@@ -487,3 +487,20 @@ for uid in (0, 500, 501, None):
     for closed in (False, True):
         asyncio.run(peer_case(uid, "a" * 32, closed))
 asyncio.run(peer_case(500, "invalid", True))
+
+# Exercise the installed Blood parser independently of the classic parser snapshot.
+# No unsupported route may fall through to a successful operation.
+matrix = json.loads((here / "matrix.json").read_text())
+assert len(matrix) == 79
+for path, spec in matrix.items():
+    args = path.split()
+    result = subprocess.run([blood, *args, "--help"], capture_output=True, text=True, timeout=6)
+    assert result.returncode == 0 and result.stdout == spec["help"], (path, result.stderr)
+    if spec["support"] in ("help only", "simulation only"):
+        result = subprocess.run([blood, *args], capture_output=True, text=True, timeout=6)
+        assert result.returncode == 2 and not result.stdout, (path, result)
+print("79 CLI help routes and unsupported operation exits checked")
+
+from lab_contract_test import check_contracts
+check_contracts()
+print("SIM-only operation contracts checked")

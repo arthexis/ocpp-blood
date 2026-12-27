@@ -1,4 +1,4 @@
-# Offline command compatibility v9 (partial, #14)
+# Offline command compatibility v10 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -108,3 +108,28 @@ compare the remainder with classic and check the native path separately.
 The default status table identifies local schema and policy state rather than
 claiming classic storage or authorizations. The terminal formatter rejects
 non-printable evidence. Live estimates use register deltas, never power.
+
+## Simulated operator contracts
+
+The laboratory modules are test-only. Neither public entry point imports
+them. They have no transport or real authentication. CI compares the
+pinned provider with its transport replaced by an in-memory mock. Tests
+check the exact generated request, response interpretation, physical
+outcome marked unverified and a single attempt even after timeout.
+
+|Contract|Test boundary|
+|---|---|
+|reset|Soft and hard request vocabulary, typed responses|
+|remote_stop|Exact simulated transaction owner, positive integer only|
+|unlock_connector|Physical connector only, unlocked vs failed or unsupported|
+|change_availability|Connector zero allowed, scheduled remains distinct|
+|change_configuration|Numeric HeartbeatInterval only, readback filtered to that key, missing readback never triggers another write|
+
+The simulated caller needs a synthetic grant for that exact SIM target and
+operation. This extra fixture restriction cannot prove gateway authentication
+or real OS peer identity. Live identity, grants, audit and correlation would
+need a separate production decision. No advertised MCP tools were added.
+
+All 79 Blood help paths are executed in CI. Usage and help text are compared
+with the regenerated reference after whitespace normalization. Help-only and
+simulation-only commands must fail closed through the public CLI.
