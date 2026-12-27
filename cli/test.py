@@ -629,3 +629,6 @@ with tempfile.TemporaryDirectory() as tmp:
     assert subprocess.run([blood, "config", "diff", str(left), str(right)],
                           capture_output=True, timeout=6).returncode == 2
 print("Saved-only configuration comparison checked")
+
+from lab_native_v1_test import check as check_native_design
+check_native_design()
