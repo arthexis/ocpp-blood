@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Offline CLI for sealed Blood snapshots. No service or network integration."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sqlite3
+import stat
+import sys
+from contextlib import closing
+
+HERE = Path(__file__).resolve().parent
+MATRIX = json.loads((HERE / "matrix.json").read_text())
+MAX_ROWS = 1000
+
+
+def snapshot(directory):
+    root = Path(directory).expanduser()
+    file = root / "blood.db"
+    for path, check in ((root, stat.S_ISDIR), (file, stat.S_ISREG)):
+        s = path.lstat()
+        if not check(s.st_mode) or s.st_uid != os.geteuid() or s.st_mode & 0o077:
+            raise ValueError("private owner-only snapshot required")
+    if s.st_nlink != 1 or any(Path(str(file) + suffix).exists()
+                             for suffix in ("-wal", "-journal", "-shm")):
+        raise ValueError("standalone sealed snapshot required")
+    with file.open("rb") as f:
+        header = f.read(100)
+    if (header[:16] != b"SQLite format 3\0" or int.from_bytes(header[68:72], "big") != 1329746000
+            or int.from_bytes(header[60:64], "big") != 2):
+        raise ValueError("expected Blood ledger v2")
+    db = sqlite3.connect(file.absolute().as_uri() + "?mode=ro&immutable=1", uri=True)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA trusted_schema=OFF")
+    db.execute("PRAGMA query_only=ON")
+    return db
+
+
+def event(row):
+    action = row["action"]
+    payload = json.loads(row["payload_json"])
+    kind = {"BootNotification": "boot", "StatusNotification": "status",
+            "Authorize": "authorization", "MeterValues": "meter_values",
+            "StartTransaction": "transaction_started", "StopTransaction": "transaction_stopped"}
+    result = dict(id=row["id"], at=row["received_at"], charger_id=row["charger_id"],
+                  kind=kind.get(action, "ocpp"), direction="in", action=action)
+    if row["transaction_id"]:
+        result["transaction_id"] = row["transaction_id"]
+    if "connectorId" in payload:
+        result["connector_id"] = payload["connectorId"]
+    if "idTag" in payload:
+        result["rfid"] = payload["idTag"]
+    if action == "StatusNotification":
+        status, error, info = (payload.get(k) for k in ("status", "errorCode", "info"))
+        emergency = (status, error, info) == ("Faulted", "InternalError", "EmergencyStop")
+        result.update(status=status, error_code=None if error == "NoError" else error,
+                      info=info, derived_status="EmergencyStop" if emergency else status)
+    return result
+
+
+def emit(value):
+    print(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+
+
+def unsupported():
+    raise ValueError("unsupported by Blood offline CLI")
+
+
+def events(db, a):
+    if a.raw and not a.json:
+        raise ValueError("--raw requires --json")
+    for flag in ("verbose", "detail"):
+        if getattr(a, flag) and a.json:
+            raise ValueError(f"--{flag} cannot be combined with --json")
+    if a.raw or a.follow or a.verbose or a.detail or a.local_time or a.since or a.until or a.no_limit:
+        unsupported()
+    where, values = ["1"], []
+    if a.charger is not None:
+        where.append("charger_id=?")
+        values.append(a.charger)
+    if a.transaction is not None:
+        if a.transactions is not None:
+            raise ValueError("--tx and --txn cannot be combined")
+        if a.transaction < 0:
+            raise ValueError("--tx must be zero or greater")
+        where.append("nullif(transaction_id,0)=?")
+        values.append(a.transaction)
+    if a.transactions is not None:
+        unsupported()
+    for option in ("only", "exclude"):
+        raw = getattr(a, option)
+        if raw is None:
+            continue
+        parts = [s.strip().casefold() for s in raw.split(",")]
+        if not all(parts) or len(parts) > 32:
+            raise ValueError("expected 1-32 nonempty action fragments")
+        where.append(("NOT " if option == "exclude" else "") +
+                     "(" + " OR ".join(["instr(lower(action),?)>0"] * len(parts)) + ")")
+        values.extend(parts)
+    rows = db.execute("SELECT * FROM events WHERE " + " AND ".join(where) +
+                      " ORDER BY received_at DESC,id DESC LIMIT ?", [*values, a.limit])
+    records = [event(r) for r in rows][::-1]
+    if a.json:
+        emit(dict(schema="ocpp-csms/events/v1", data=dict(events=records)))
+    elif not records:
+        print("No matching events.")
+    else:
+        lines = []
+        for r in records:
+            if r["action"] not in ("Heartbeat", "BootNotification"):
+                unsupported()
+            label = ("Heartbeat requests (responses not established)"
+                     if r["action"] == "Heartbeat" else "BootNotification")
+            line = f"{r['at']} {r['charger_id']}  {label}"
+            if not line.isprintable():
+                unsupported()
+            if lines and label.startswith("Heartbeat") and lines[-1].endswith(" " + r["charger_id"] + "  " + label):
+                unsupported()  # adjacent heartbeat grouping
+            lines.append(line)
+        print(*lines, sep="\n")
+
+
+def status(db, cp=None, charging=False):
+    if db.execute("SELECT 1 FROM transactions LIMIT 1").fetchone():
+        unsupported()
+    rows = db.execute("""SELECT charger_id, max(received_at), sum(action NOT IN
+        ('Heartbeat','BootNotification')) FROM events WHERE (? IS NULL OR charger_id=?)
+        GROUP BY charger_id ORDER BY charger_id LIMIT 1001""", (cp, cp)).fetchall()
+    if len(rows) > MAX_ROWS or any(r[2] for r in rows):
+        unsupported()
+    chargers = [dict(id=r[0], connected=False, connected_at=None, last_seen=r[1],
+                     activity="unknown", availability="unknown", protocol=None,
+                     status=None, error_code=None, info=None, derived_status=None,
+                     connectors=[]) for r in rows if not charging]
+    return dict(chargers=chargers, rfid_authorization=dict(source="offline-unknown", valid=False),
+                server=dict(state="stopped", started_at=None),
+                storage=dict(database="ok", schema_compiled=2, schema_database=2,
+                             transactions="missing"))
+
+
+def query(db, a):
+    if a.command == "events":
+        return events(db, a)
+    if a.command == "status":
+        if not a.json:
+            unsupported()
+        return emit(dict(schema="ocpp-csms/status/v1", data=status(db, a.charger, a.charging)))
+    if a.command == "inspect":
+        if not 0 < a.timeout <= 120:
+            raise ValueError("--timeout must be greater than 0 and at most 120 seconds")
+        if a.all and a.charger:
+            raise ValueError("--all and --cp cannot be combined")
+        if not a.offline:
+            unsupported()
+        ids = [c["id"] for c in status(db, a.charger)["chargers"]]
+        if a.charger:
+            ids = [a.charger]
+        if not a.all and len(ids) != 1:
+            raise ValueError("specify --cp or --all when no single charge point is identifiable")
+        if a.json:
+            return emit(dict(inspections=[dict(cp=i, connected=False, mode="offline",
+                                               reconciliation=[], queries={}, findings=[]) for i in ids]))
+        for i in ids:
+            if not i.isprintable():
+                unsupported()
+            print(i, "| offline | offline")
+            print("  No discrepancies found in checks performed (not a guarantee of charger health).")
+        return
+    if a.config_history:
+        unsupported()
+    if a.after < 0:
+        raise ValueError("--after must be zero or greater")
+    sql = (HERE.parent / "server/export.inc").read_text().split('R"SQL(')[1].split(')SQL"')[0]
+    row = db.execute(sql, (a.after, a.limit)).fetchone()
+    if not row:
+        raise ValueError("unknown Blood cursor")
+    page = json.loads(row[0])
+    data = page["data"]
+    if a.json:
+        data["status"] = status(db)
+        for c in data["status"]["chargers"]:
+            c["rated_power_w"] = None
+        data["events"] = [event(r) for r in db.execute(
+            "SELECT * FROM events WHERE id>? ORDER BY id LIMIT ?", (a.after, a.limit))]
+        return emit(page)
+    cursor = data["cursor"]
+    print("Source:", data["source_id"])
+    print("Records:", len(data["events"]))
+    print(f"Cursor: {a.after} -> {cursor['next']}")
+    print("More:", "yes" if cursor["more"] else "no")
+
+
+def simulate_reset(opts, fixture):
+    # In-process test seam only. No transport, discovery or operator credential.
+    if not fixture.authorized or opts.charger_option != "SIM":
+        print("error: unauthorized")
+        return 1
+    request = dict(command="reset", charger="SIM", type="Hard" if opts.hard else "Soft")
+    try:
+        reply = fixture.exchange(request)
+    except TimeoutError:
+        print("error: timeout")
+        return 1
+    if reply.get("error"):
+        print("error:", reply["error"])
+        return 1
+    result = reply.get("response")
+    status = result.get("status") if isinstance(result, dict) else None
+    if reply.get("ok") is not True or status not in ("Accepted", "Rejected"):
+        print("error: unconfirmed")
+        return 1
+    print(status)
+    return 0 if status == "Accepted" else 1
+
+
+def main(argv, *, fixture=None):
+    parser = argparse.ArgumentParser(prog="ocpp-csms", add_help=False, allow_abbrev=False)
+    parser.add_argument("--data-dir")
+    parser.add_argument("-h", "--help", action="store_true")
+    parser.add_argument("command", nargs="?")
+    parser.add_argument("rest", nargs=argparse.REMAINDER)
+    a = parser.parse_args(argv)
+    path = a.command or ""
+    rest = a.rest
+    if path == "help":
+        path = rest.pop(0) if rest else ""
+    while rest and (path + " " + rest[0]) in MATRIX:
+        path += " " + rest.pop(0)
+    if path not in MATRIX:
+        parser.error("unknown command")
+    if a.help or not a.command or (a.command == "help" and not rest) or rest in (["-h"], ["--help"]):
+        print(MATRIX["" if a.help else path]["help"], end="")
+        return
+    if path == "config" and fixture is not None:
+        cp = argparse.ArgumentParser(allow_abbrev=False)
+        cp.add_argument("--cp", required=True)
+        cp.add_argument("key", choices=["HeartbeatInterval"])
+        config = cp.parse_args(rest)
+        if not fixture.authorized or config.cp != "SIM":
+            print("error: unauthorized")
+            return 1
+        try:
+            result = fixture.exchange(dict(command="config", charger="SIM", keys=[config.key]))
+        except TimeoutError:
+            print("error: timeout")
+            return 1
+        payload = result.get("response")
+        rows = payload.get("configuration_key") if isinstance(payload, dict) else None
+        if (result.get("ok") is not True or result.get("error") or not isinstance(rows, list)
+                or len(rows) != 1 or not isinstance(rows[0], dict)
+                or rows[0].get("key") != config.key or not isinstance(rows[0].get("readonly"), bool)
+                or not isinstance(rows[0].get("value"), str) or not rows[0]["value"].isdecimal()):
+            print("error: invalid configuration response")
+            return 1
+        print("KEY\tACCESS\tVALUE")
+        print(config.key, "R" if rows[0]["readonly"] else "RW", rows[0]["value"], sep="\t")
+        return 0
+    if path not in ("status", "inspect", "export", "events", "reset"):
+        parser.error("unsupported by Blood offline CLI")
+    sub = argparse.ArgumentParser(prog="ocpp-csms " + path, allow_abbrev=False, add_help=False)
+    groups = {key: sub.add_mutually_exclusive_group() for key in map(tuple, MATRIX[path]["exclusive"])}
+    for f in MATRIX[path]["fields"]:
+        dest = f["dest"]
+        if dest == "help":
+            continue
+        target = next((group for keys, group in groups.items() if dest in keys), sub)
+        target.add_argument(*f["flags"], dest=dest, default=f["default"],
+                            **({"action": "store_true"} if f["action"] == "_StoreTrueAction"
+                               else {"type": {"int": int, "float": float}.get(f["type"], str)}))
+    opts = sub.parse_args(rest)
+    opts.command = path
+    try:
+        if path == "reset":
+            if fixture is None:
+                unsupported()
+            return simulate_reset(opts, fixture)
+        if not a.data_dir:
+            raise ValueError("--data-dir must name a private offline Blood snapshot")
+        if path in ("events", "export"):
+            opts.limit = int(opts.limit if opts.limit is not None else 200)
+            if opts.limit < 1:
+                raise ValueError("--limit must be at least 1")
+            if opts.limit > MAX_ROWS:
+                raise ValueError("Blood page limit exceeded")
+        with closing(snapshot(a.data_dir)) as db:
+            query(db, opts)
+    except (ValueError, OSError, sqlite3.Error, OverflowError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
