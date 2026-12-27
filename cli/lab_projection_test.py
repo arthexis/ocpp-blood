@@ -21,6 +21,7 @@ def check():
     for route in ("reserve", "diagnose list", "diagnose status", "diagnose show", "diagnose receipt"):
         assert lab[route] == "help only"
         lab[route] = "simulation only"
+    assert lab == json.loads(Path(__file__).with_name("lab-matrix-v1.json").read_text())
     assert len(lab) == 79
     counts = Counter(lab.values())
     assert (counts["simulation only"], counts["help"], counts["help only"]) == (7, 4, 44)
@@ -83,6 +84,8 @@ def check():
         read("reserve -j", 2, object())
         for args in ("reserve -j", "reserve --all -j", "reserve 1 -j", "reserve --cp SIM -j"):
             assert read(args) == classic(args), args
+        from lab_reservation_test import check as check_store
+        check_store(rows, classic, reject)
         put(p.LOCAL, ())
         for op in ("list", "status", "show"):
             args = f"diagnose {op} --destination local --json"
