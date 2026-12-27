@@ -121,7 +121,9 @@ with tempfile.TemporaryDirectory() as work:
         append("StatusNotification", dict(fields, connector_id=connector, error_code=error),
                dict(fields, connectorId=connector, errorCode=error))
         compare("status --cp SIM -j")
-    for args in ("events --only status", "events --only status -j", "status --charging -j",
+    for args in ("events --detail", "events --verbose", "events --local-time",
+                 "explain --cp SIM --since 2000-01-01 --until 2099-01-01",
+                 "explain --cp SIM --at 2000-01-01", "events --only status", "events --only status -j", "status --charging -j",
                  "inspect --offline --all -j", "inspect --offline", "export --after 2 -j"):
         compare(args)
     for tx in (17, 18, 19):
@@ -177,6 +179,14 @@ with tempfile.TemporaryDirectory() as work:
     compare("status --charging -j")
     assert not json.loads(run(blood, "status --charging -j"))["data"]["chargers"]
     open_id, = [item["id"] for item in json.loads(run(blood, "txn --active -j"))["data"]["transactions"]]
+    def compare_soc(identifier, expected):
+        args = f"transaction-soc --cp SIM --transaction {identifier}"
+        left, right = [json.loads(run(exe, args)) for exe in (classic, blood)]
+        assert left.pop("source_id") and right.pop("source_id") == db.execute("SELECT source FROM identity").fetchone()[0]
+        assert left == right and (right["soc_start"], right["soc_end"]) == expected
+        assert "SYNTH" not in json.dumps(right)
+
+    compare_soc(open_id, (None, None))
     stamp = "2026-01-06T01:00:00+01:00"
     samples = [{"value": "20", "measurand": "SoC", "unit": "Percent"}]
     store.commit_transaction_evidence("SIM", "MeterValues", dict(transaction_id=open_id,
@@ -189,6 +199,19 @@ with tempfile.TemporaryDirectory() as work:
                  "events --raw -j --tx " + str(open_id), "events --since " + received + " -j"):
         compare(args)
     assert json.loads(run(blood, "txn --last -j"))["data"]["transactions"][0]["id"] == open_id
+    compare_soc(open_id, (None, 20))
+    extra = [{"measurand": "SoC", "value": value, "unit": unit}
+             for value, unit in (("101", "Percent"), ("75.6", "Percent"), ("0", "Wh"), ("NaN", "Percent"))]
+    append("MeterValues",
+           dict(transaction_id=open_id, connector_id=3, meter_value=[dict(timestamp=stamp, sampled_value=extra)]),
+           dict(transactionId=open_id, connectorId=3, meterValue=[dict(timestamp=stamp, sampledValue=extra)]),
+           open_id)
+    compare_soc(open_id, (20, 76))
+    compare("events --verbose")
+    compare("events --only Transaction --detail")
+    for args in ("transaction-soc --cp OTHER --transaction " + str(open_id),
+                 "transaction-soc --cp SIM --transaction 0", "explain --cp SIM"):
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
     run(blood, "txn --active", 2)
     for args in ("txn --events -j", "txn 1 --active -j", "txn -c -1 -j", "txn -n 0 -j",
                  "txn --today --since 1d -j", "txn --between 2026-01-02 2026-01-01 -j",
