@@ -170,6 +170,26 @@ with tempfile.TemporaryDirectory() as work:
     for args in ("txn", "txn -j", "txn --active -j", "status --charging -j",
                  "reconcile -j", "inspect --offline -j", "events --raw -j"):
         compare(args)
+    # An open ledger row is not evidence of present charging.
+    clear = dict(status="Available", timestamp="2026-01-05T12:00:00Z")
+    append("StatusNotification", dict(clear, connector_id=1, error_code="NoError"),
+           dict(clear, connectorId=1, errorCode="NoError"))
+    compare("status --charging -j")
+    assert not json.loads(run(blood, "status --charging -j"))["data"]["chargers"]
+    open_id, = [item["id"] for item in json.loads(run(blood, "txn --active -j"))["data"]["transactions"]]
+    stamp = "2026-01-06T01:00:00+01:00"
+    samples = [{"value": "20", "measurand": "SoC", "unit": "Percent"}]
+    store.commit_transaction_evidence("SIM", "MeterValues", dict(transaction_id=open_id,
+        connector_id=3, meter_value=[dict(timestamp=stamp, sampled_value=samples)]))
+    received = mirror("MeterValues", open_id, dict(transactionId=open_id, connectorId=3,
+                      meterValue=[dict(timestamp=stamp, sampledValue=samples)]))
+    db.execute("UPDATE transactions SET last_activity_at=? WHERE transaction_id=?", (received, open_id))
+    db.commit()
+    for args in ("txn --last -j", "txn --active -T -j", "txn --at 2026-01-06 -j",
+                 "events --raw -j --tx " + str(open_id), "events --since " + received + " -j"):
+        compare(args)
+    assert json.loads(run(blood, "txn --last -j"))["data"]["transactions"][0]["id"] == open_id
+    run(blood, "txn --active", 2)
     for args in ("txn --events -j", "txn 1 --active -j", "txn -c -1 -j", "txn -n 0 -j",
                  "txn --today --since 1d -j", "txn --between 2026-01-02 2026-01-01 -j",
                  "events --since invalid -j", "events --since 2026-01-02 --until 2026-01-01 -j",
