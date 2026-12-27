@@ -119,3 +119,26 @@ synthetic inputs are used. The cache example models a join, not a version
 probe. These tests do not establish real authentication, durable deletion,
 migration or operational parity. More malformed input and clock fixtures
 can be added independently of the owner decisions.
+
+## Approved laboratory implementation and v14 overlay
+
+The independent ProjectionV1 starts empty and expires on access at 60
+logical seconds. Only synthetic lab/SIM/s1 snapshots are admitted. In-process
+object grants separate producer roles and a single lab reader. These are
+test capabilities, not a security boundary. No external input adapter,
+durable replay protection, background purge, live writer or production
+reader exists. Restart discards all state. The fixture producer supplies
+already correlated reservation outcomes for connector 1 without tags.
+No cancellation or use projection. Controller submission and received
+Collector evidence must both match the fixed synthetic request. Local
+metadata is limited to requested records with no uploads or notifications.
+Policy/cache comparisons are internal only and cannot grant authorization.
+
+The 79 public matrix entries remain unchanged. For lab accounting only,
+move reserve and diagnose list/status/show/receipt from help only to
+simulation. That gives 24 partial offline/catalog, 7 simulation, 4 help
+and 44 help-only. Public counts remain 24/2/4/49. Invoke through cli/test.py,
+which passes argv and explicit object capabilities to lab_projection_v1.main.
+The real classic CLI checks reservation JSON and empty local lists.
+Nonempty local ordering is a model test. Receipt comparison uses the
+classic function with a mocked Collector. No production parity is implied.
