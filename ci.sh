@@ -60,10 +60,10 @@ cmp "$work/a/server/ocpp-server" "$work/b/server/ocpp-server"
 cmp "$work/a/server/ocpp-shadow" "$work/b/server/ocpp-shadow"
 cp "$work/a/server/ocpp-shadow" .
 if [[ $arch == arm64 ]]; then
-  # Reconstruct the old host-targeted archive separately for the negative control.
-  mkdir "$work/native"
-  cp "$work/a/server/"*.blood "$work/native/"
-  (cd "$work/native" && unset BLOOD_CPU && HOME="$PWD" blood build codec --release --emit staticlib --emit-header server.h -o server.a)
+  # Reconstruct the old default-targeted archive separately for the negative control.
+  mkdir "$work/default"
+  cp "$work/a/server/"*.blood "$work/default/"
+  (cd "$work/default" && unset BLOOD_CPU && HOME="$PWD" blood build codec --release --emit staticlib --emit-header server.h -o server.a)
   bash shadow/bookworm.sh "$work"
 fi
 readelf -h ocpp-shadow | grep -F "$machine"

@@ -18,8 +18,10 @@ docker run --rm -v "$PWD:/src:ro" -v "$work:/build:ro" -v "$work/out:/output" "$
     g++ -march=armv8-a -mno-outline-atomics -std=c++20 -O1 -pthread -DOCPP_SHADOW -I"$d" server/ledger.cpp server/rfid.cpp "$d/server.a" -ldl -lsqlite3 -lcrypto -o /output/$pass
   done
   cmp /output/a /output/b
-  g++ -std=c++20 -O1 -pthread -DOCPP_SHADOW -I/build/native server/ledger.cpp server/rfid.cpp /build/native/server.a -ldl -lsqlite3 -lcrypto -o /output/native
-  sha256sum /output/a /output/native /build/{native,a/server,b/server}/server.a
+  g++ -std=c++20 -O1 -pthread -DOCPP_SHADOW -I/build/default server/ledger.cpp server/rfid.cpp /build/default/server.a -ldl -lsqlite3 -lcrypto -o /output/default
+  # Only the archive changes relative to the historical build.
+  g++ -std=c++20 -O1 -pthread -DOCPP_SHADOW -I/build/a/server server/ledger.cpp server/rfid.cpp /build/a/server/server.a -ldl -lsqlite3 -lcrypto -o /output/env-only
+  sha256sum /output/a /output/default /build/{default,a/server,b/server}/server.a
   ldd /output/a
   printf "%s\n" "[1,\"SIM\",[2,\"h\",\"Heartbeat\",{}],[3,\"h\",{\"currentTime\":\"2026-12-25T12:00:00Z\"}]]" > /tmp/frame
   /output/a < /tmp/frame

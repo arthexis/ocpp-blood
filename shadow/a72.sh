@@ -3,7 +3,9 @@
 set -euo pipefail
 ulimit -c 0
 qemu-aarch64 --version
-sha256sum /output/native /output/a
+sha256sum /output/default /output/env-only /output/a
+echo "Blood archive BLOOD_CPU=generic | C++ -march=armv8-a -mno-outline-atomics"
+objdump -d /output/default | grep -E '[[:space:]]88e8fc02[[:space:]]' | head -5 || true
 run() {
   local status=0
   qemu-aarch64 -cpu cortex-a72 -d in_asm -D /tmp/trace "$1" < /tmp/frame || status=$?
@@ -14,13 +16,14 @@ run() {
   fi
 }
 old=0
-run /output/native || old=$?
-if echo "28814410d8cb6ab4c78fb827c26b225c25aa63fb32ee26a89f7df81cfe5f3231  /output/native" | sha256sum -c -; then
+run /output/default || old=$?
+if echo "28814410d8cb6ab4c78fb827c26b225c25aa63fb32ee26a89f7df81cfe5f3231  /output/default" | sha256sum -c -; then
   echo "Exact historical negative control"
 else
-  echo "Host target differs from historical binary"
+  echo "Default build differs from historical binary"
 fi
 test "$old" = 132
+run /output/env-only
 run /output/a
 mkdir -p /run/ocpp-blood-shadow
 export CREDENTIALS_DIRECTORY=/tmp/credential
