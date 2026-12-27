@@ -684,7 +684,7 @@
    }
   ],
   "help": "usage: ocpp-csms config [-h] [--cp CHARGER] [--show-sensitive] [-j]\n                        [--output OUTPUT]\n                        [KEY ...]\n\npositional arguments:\n  KEY               Keys to read, set KEY VALUE, download, or diff FILE [FILE]\n\noptions:\n  -h, --help        show this help message and exit\n  --cp CHARGER      Explicit charge point ID when more than one charger is\n                    connected\n  --show-sensitive  Do not mask sensitive configuration values\n  -j, --json        Print a downloaded snapshot as JSON\n  --output OUTPUT   Write a downloaded JSON snapshot to this file\n",
-  "support": "simulation only",
+  "support": "saved diff only",
   "usage": "usage: ocpp-csms config [-h] [--cp CHARGER] [--show-sensitive] [-j]\n                        [--output OUTPUT]\n                        [KEY ...]\n"
  },
  "cp": {

@@ -600,6 +600,12 @@ def main(argv, *, fixture=None):
     if a.help or not a.command or (a.command == "help" and not rest) or rest in (["-h"], ["--help"]):
         print(MATRIX["" if a.help else path]["help"], end="")
         return
+    if path == "config" and fixture is None:
+        from saved_diff import compare_files
+        try:
+            return compare_files(rest)
+        except (OSError, ValueError, RecursionError) as exc:
+            parser.error(str(exc))
     if path == "config" and fixture is not None:
         cp = argparse.ArgumentParser(allow_abbrev=False)
         cp.add_argument("--cp", required=True)

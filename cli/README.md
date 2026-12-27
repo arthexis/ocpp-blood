@@ -1,4 +1,4 @@
-# Offline command compatibility v12 (partial, #14)
+# Offline command compatibility v13 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -38,7 +38,7 @@ no control socket, installation, or automatic Discover.
 |reconcile|Physical connector text and JSON with open IDs|Overlapping active sessions on a connector rejected|
 |export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time. Transaction projections, energy, telemetry, fingerprints. Separate --config-history only on lab evidence|
 |reset|Public CLI exits 2. In-process fixture compares Soft/Hard request, Accepted 0, rejection, timeout, denied or unconfirmed 1|No production authorization or transport. No retry. No MCP parity claim|
-|config|Fixture-only HeartbeatInterval read checks request and tabular output|No writes, secret keys or control transport|
+|config|diff FILE FILE, JSON or text. Equal 0, differences 1, errors 2. Fixture-only HeartbeatInterval check|Owner-only regular files up to 256 KiB each, classic redaction rules. No live comparison, sensitive override or writes|
 |close-idle-session|In-memory SIM only. Compare root, owner, foreign and unreadable peer credentials against classic handler, plus malformed session and unconfirmed result|No OS identity or live server integration|
 |All others including service verbs|Help only|Need independent fixtures for each output, authorization and failure path|
 
@@ -141,7 +141,7 @@ simulation-only commands must fail closed through the public CLI.
 
 ## Coverage calculation
 
-17/79 paths provide bounded offline reads, 3/79 support simulation only,
+18/79 paths provide bounded offline reads (17 ledger or metadata, one saved-file comparison), 2/79 support simulation only,
 2/79 are help entry points, 57/79 offer help only. Each path counts once.
 These counts measure route availability, not flag coverage or field acceptance.
 Capabilities requires live GetConfiguration in classic and remains unavailable.
