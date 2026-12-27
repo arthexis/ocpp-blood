@@ -504,3 +504,6 @@ print("79 CLI help routes and unsupported operation exits checked")
 from lab_contract_test import check_contracts
 check_contracts()
 print("SIM-only operation contracts checked")
+
+from lab_capture_test import check_capture
+check_capture(classic, blood)
