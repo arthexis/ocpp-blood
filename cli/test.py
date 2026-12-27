@@ -88,6 +88,51 @@ with tempfile.TemporaryDirectory() as work:
             run(exe, "events -j")
         print("classic" if exe == classic else "Blood", "events n=5 median ms",
               round(statistics.median(times[exe]), 2))
+    db = sqlite3.connect(file)
+    source = sqlite3.connect(store.path)
+
+    def append(action, payload, native, tx=None):
+        store.record_ocpp("SIM", action, payload, transaction_id=tx)
+        if action == "StatusNotification":
+            store.record_connector_status("SIM", payload)
+        n, at = source.execute("SELECT id,received_at FROM events ORDER BY id DESC LIMIT 1").fetchone()
+        db.execute("INSERT INTO events VALUES(?,?,'SIM','session',?,?,?,?,'[]')",
+                   (n, at, action, str(n), tx, json.dumps(native)))
+        db.commit()
+
+    def compare(args):
+        left, right = run(classic, args), run(blood, args)
+        if "-j" in args:
+            left, right = normalize(left), normalize(right)
+        assert left == right, (args, left, right)
+
+    for _ in range(2):
+        append("Heartbeat", {}, {})
+    compare("events -n 2")
+    for connector, state, second in [(1, "Charging", 5), (1, "Available", 4),
+                                     (0, "Available", 6), (2, "Faulted", 7)]:
+        fields = dict(status=state, timestamp=f"2026-01-01T00:00:0{second}Z")
+        error = "NoError"
+        if state == "Faulted":
+            error = "InternalError"
+            fields["info"] = "EmergencyStop"
+        append("StatusNotification", dict(fields, connector_id=connector, error_code=error),
+               dict(fields, connectorId=connector, errorCode=error))
+        compare("status --cp SIM -j")
+    for args in ("events --only status", "events --only status -j", "status --charging -j",
+                 "inspect --offline --all -j", "inspect --offline", "export --after 2 -j"):
+        compare(args)
+    for tx in (17, 18, 19):
+        append("MeterValues", {"connector_id": 1, "transaction_id": tx},
+               {"connectorId": 1, "transactionId": tx}, tx)
+    for args in ("events --txn 17,19,17 -j", "events --tx 18 -j", "events --txn 18,19 -n 1 -j"):
+        compare(args)
+    for args in ("events --tx 1 --txn 2", "events -n invalid", "events --only x,",
+                 "events --tx -1", "events --detail -j"):
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
+    run(blood, "close-idle-session --cp SIM --session-id " + "a" * 32, 2)
+    source.close()
+    db.close()
     file.chmod(0o644)
     run(blood, "events -j", 2)
     file.unlink()
@@ -131,3 +176,44 @@ fixture.exchange.assert_called_once_with(configuration_request(parser.parse_args
 fixture.authorized = False
 assert entry(words, fixture=fixture) == 1
 assert fixture.exchange.call_count == 1
+
+# Exercise classic peer checks in memory. Never bind or connect a socket.
+import asyncio
+import struct
+from unittest.mock import AsyncMock, patch
+from ocpp_csms.control.transport import ControlServer
+
+
+async def peer_case(uid, session, closed):
+    words = ["close-idle-session", "--cp", "SIM", "--session-id", session]
+    request = control_request(parser.parse_args(words))
+    result = {"ok": True, "response": {"closed": closed}}
+    registry = Mock()
+    registry.close_idle_session = AsyncMock(return_value=result)
+    reader = asyncio.StreamReader()
+    reader.feed_data(json.dumps(request).encode() + b"\n")
+    writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+    peer = writer.get_extra_info.return_value
+    if uid is None:
+        peer.getsockopt.side_effect = OSError()
+    else:
+        peer.getsockopt.return_value = struct.pack("3i", 50, uid, 100)
+    with patch("ocpp_csms.control.transport.os.geteuid", return_value=500):
+        await ControlServer(registry, "unused")._handle(reader, writer)
+    expected = json.loads(writer.write.call_args.args[0])
+    fixture = Mock(peer_uid=uid, owner_uid=500)
+    fixture.exchange.return_value = result
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = entry(words, fixture=fixture)
+    assert json.loads(buf.getvalue()) == expected
+    assert code == (0 if expected.get("response", {}).get("closed") is True else 1)
+    assert fixture.exchange.call_count == registry.close_idle_session.await_count
+    if fixture.exchange.called:
+        fixture.exchange.assert_called_once_with(request)
+
+
+for uid in (0, 500, 501, None):
+    for closed in (False, True):
+        asyncio.run(peer_case(uid, "a" * 32, closed))
+asyncio.run(peer_case(500, "invalid", True))

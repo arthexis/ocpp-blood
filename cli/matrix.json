@@ -598,7 +598,7 @@
    }
   ],
   "help": "usage: ocpp-csms close-idle-session [-h] --cp CHARGER_OPTION --session-id\n                                    SESSION_ID\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER_OPTION   Exact charge point ID\n  --session-id SESSION_ID\n                        Exact current discovery session ID\n",
-  "support": "help only",
+  "support": "simulation only",
   "usage": "usage: ocpp-csms close-idle-session [-h] --cp CHARGER_OPTION --session-id\n                                    SESSION_ID\n"
  },
  "config": {
