@@ -73,3 +73,33 @@ unset child
 sudo test ! -e "$fifo"
 done
 run_trial off "$2" "$3"
+
+# Only the separate x86-64 build has the explicit absence contract.
+if [[ $# == 4 ]]; then
+  for mode in direct wrong; do
+    unit=ocpp-shadow-ci-$RANDOM
+    sudo systemd-run --unit="$unit" --wait --collect --pipe --quiet \
+      --property=User=ocpp-shadow --property=Group=ocpp-shadow-feed "${props[@]}" \
+      "$executable" --live-absent-v1 > "$work/summary" &
+    child=$!
+    for i in {1..100}; do
+      if sudo test -p "$fifo"; then break; fi
+      kill -0 "$child" || exit 1
+      sleep .1
+    done
+    sudo test -p "$fifo"
+    sudo runuser -u "$(id -un)" -- env PYTHONPATH="$4" "$2" absent_test.py "$mode"
+    if [[ $mode == direct ]]; then
+      wait "$child"
+      grep -F '"matched":3' "$work/summary"
+      grep -F '"meter_checks":1' "$work/summary"
+    else
+      rc=0
+      wait "$child" || rc=$?
+      test "$rc" = 2
+      test ! -s "$work/summary"
+      echo "PASS absent reader rejects digest header"
+    fi
+    unset child
+  done
+fi

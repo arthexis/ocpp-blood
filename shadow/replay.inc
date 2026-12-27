@@ -117,6 +117,10 @@ void replay(const string& line) {
 
 int main(int argc, char** argv) {
     bool live = argc==2 && string(argv[1])=="--live";
+#ifdef OCPP_ABSENT_V1
+    bool absent = argc==2 && string(argv[1])=="--live-absent-v1";
+    live |= absent;
+#endif
     bool pipe = argc==2 && string(argv[1])=="--pipe";
     bool paired = argc==3 && string(argv[1])=="--paired" && argv[2][0]=='/';
     if (!paired && !live && !pipe && argc!=1 && !(argc==3 && string(argv[1])=="--rfid" && argv[2][0]=='/')) return 2;
@@ -132,11 +136,24 @@ int main(int argc, char** argv) {
         }
         if (live || paired) {
             const char* dir = std::getenv("CREDENTIALS_DIRECTORY");
-            require(paired || (dir && dir[0]=='/'));
-            string path = paired ? string(argv[2]) : string(dir)+"/rfid.csv";
-            char header[80];
-            require(bool(std::cin.getline(header,sizeof header)) && std::cin.gcount()==70);
-            require(freeze_policy(path,header));
+#ifdef OCPP_ABSENT_V1
+            if (absent) {
+                // Explicit two-sided opt-in. No credential fallback or CSV parsing.
+                require(!dir);
+                char marker[32];
+                require(bool(std::cin.getline(marker,sizeof marker)) &&
+                        std::cin.gcount()==sizeof("RFID ABSENT-V1") &&
+                        string(marker)=="RFID ABSENT-V1");
+                // Unconfigured, memory-only replay accepts all, like classic absence.
+            } else
+#endif
+            {
+                require(paired || (dir && dir[0]=='/'));
+                string path = paired ? string(argv[2]) : string(dir)+"/rfid.csv";
+                char header[80];
+                require(bool(std::cin.getline(header,sizeof header)) && std::cin.gcount()==70);
+                require(freeze_policy(path,header));
+            }
             pipe = true;
         }
         sqlite3* memory = nullptr;
