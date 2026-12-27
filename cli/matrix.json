@@ -241,7 +241,7 @@
    }
   ],
   "help": "usage: ocpp-csms alerts [-h] [--cp CHARGER] [--transaction TRANSACTION]\n                        [--since SINCE] [--until UNTIL] [-n LIMIT | -N] [-j]\n                        [--raw] [-L] [--verbose]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  --transaction TRANSACTION, --txn TRANSACTION\n  --since SINCE         Lower timestamp bound\n  --until UNTIL         Upper timestamp bound\n  -n LIMIT, --limit LIMIT\n                        Alert count or duration\n  -N, --no-limit\n  -j, --json\n  --raw                 Include diagnostic details (requires --json)\n  -L, --local-time      Display alert timestamps in the host local timezone\n  --verbose             Include diagnostic details\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms alerts [-h] [--cp CHARGER] [--transaction TRANSACTION]\n                        [--since SINCE] [--until UNTIL] [-n LIMIT | -N] [-j]\n                        [--raw] [-L] [--verbose]\n"
  },
  "auth": {
@@ -2281,7 +2281,7 @@
    }
   ],
   "help": "usage: ocpp-csms faults [-h] [--cp CHARGER] [--since SINCE] [--until UNTIL]\n                        [-n LIMIT] [-L] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID (default: all chargers)\n  --since SINCE         CSMS receive time lower bound (ISO-8601 or relative)\n  --until UNTIL         CSMS receive time upper bound (ISO-8601 or relative)\n  -n LIMIT, --limit LIMIT\n                        Maximum matching fault notifications (default: 20)\n  -L, --local-time      Display fault timestamps in the host local timezone\n  -j, --json            Print recorded fault details as JSON\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms faults [-h] [--cp CHARGER] [--since SINCE] [--until UNTIL]\n                        [-n LIMIT] [-L] [-j]\n"
  },
  "firmware": {

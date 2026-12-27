@@ -1,4 +1,4 @@
-# Offline command compatibility v5 (partial, #14)
+# Offline command compatibility v6 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -13,7 +13,7 @@ Use `cli/ocpp-csms --data-dir DIR events -j` in this checkout with Python
 3.11+ and SQLite 3.40+. No classic imports at runtime. Use only a trusted,
 sealed standalone Blood v2 snapshot named blood.db with private directory
 0700 and file 0600. Never point this at a live database. Immutable reads
-assume no concurrent writer or replacement. Classic normally discovers
+require an immutable inode. For follow, publish a complete replacement via atomic rename. Classic normally discovers
 the installed systemd data path then ~/ocpp-csms-data. Blood deliberately
 requires explicit input. Runtime reads no service configuration and has
 no control socket, installation, automatic Discover or MCP entry point.
@@ -24,9 +24,11 @@ no control socket, installation, automatic Discover or MCP entry point.
 |--version|2, unrecognized. Package version 0.1.0|No invented version verb|
 |status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live or transaction inference. Latest accepted connector notifications only. Human output blocked|
 |inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Offline transaction evidence. Live/deep and warnings unverified|
-|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. No compact MeterValues, follow or unlimited|
+|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. No compact MeterValues or unlimited|
 |transaction-soc|Bounded historical SoC for one exact charger and transaction, ocpp-csms/transaction-soc/v1|Native source ID. A single valid reading gives only an end value|
 |explain|Read-only text around an instant or inside an explicit interval|Same compact event limitations, last 1000 records|
+|events --follow|Initial history and ordered batches, JSONL, raw JSONL or text. Ctrl+C exits 0|Lab copies only. No runtime event table|
+|alerts, faults|Inbound fault, emergency, diagnostic and firmware evidence. Text and JSON|No runtime connectivity or outbound authorization observations|
 |txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|No timeline, human ID detail, unbounded scans or text meter summaries|
 |reconcile|Physical connector text and JSON with open IDs|Overlapping active sessions on a connector rejected|
 |export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time. Transaction projections, energy, telemetry, fingerprints. No config history|
@@ -63,3 +65,8 @@ Raw event output is opt-in and can include sensitive identifiers. Use private
 synthetic copies only. No command reads a classic ledger or creates a socket.
 
 Pinned classic export/v1 returns null last_activity_at because its UTC converter accepts strings but receives a datetime. This field participates in revision_fingerprint. The standalone txn/v1 projection keeps its ISO timestamp.
+
+Follow requires trusted append-only snapshots with the same source and stable
+IDs. It reopens the sealed file every 500 ms, drains at most 500 rows per batch
+and rejects a source change or cursor rollback. It cannot detect a rewritten
+prefix with unchanged source and IDs. No snapshot publisher runs here.
