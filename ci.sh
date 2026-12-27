@@ -94,7 +94,22 @@ tar xzf "$work/classic.tgz" -C "$work/classic" --strip-components=1
 shadow=./ocpp-shadow
 if [[ $arch == arm64 ]]; then shadow=./ocpp-shadow-bookworm; fi
 PYTHONPATH="$work/classic/src" "$py" paired_test.py "$shadow"
-if [[ ${GITHUB_ACTIONS:-} == true ]]; then bash shadow/isolation.sh "$shadow" "$py" "$work/classic/src" | tee windows.txt; fi
+extra=()
+if [[ $arch == x86_64 ]]; then
+  baseline=49c01da7e0f05bd3e017e7e1f6d726861a0e2905
+  observer=ed1097bdc1dfbba423096bb77f7d4f5ab9fc0507
+  for rev in "$baseline" "$observer"; do
+    mkdir "$work/$rev"
+    curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-csms/tar.gz/$rev" -o "$work/$rev.tgz"
+    tar xzf "$work/$rev.tgz" -C "$work/$rev" --strip-components=1
+  done
+  PYTHONPATH="$work/$baseline/src" "$py" absent_test.py baseline
+  PYTHONPATH="$work/$observer/src" "$py" absent_test.py drift
+  extra+=("$work/$observer/src")
+fi
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  bash shadow/isolation.sh "$shadow" "$py" "$work/classic/src" "${extra[@]}" | tee windows.txt
+fi
 if [[ $arch == arm64 && ${GITHUB_ACTIONS:-} == true ]]; then
   {
     echo "source=${SOURCE_HEAD} checkout=$(git rev-parse HEAD) classic=$publisher run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
@@ -102,6 +117,34 @@ if [[ $arch == arm64 && ${GITHUB_ACTIONS:-} == true ]]; then
     readelf -d ocpp-shadow-bookworm | grep NEEDED
   } | tee provenance.txt
   openssl cms -encrypt -binary -aes-256-gcm -in ocpp-shadow-bookworm -outform DER \
+    -out shadow.cms shadow/window.crt
+  sha256sum shadow.cms | tee -a provenance.txt
+fi
+
+if [[ $arch == x86_64 && ${GITHUB_ACTIONS:-} == true ]]; then
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends qemu-user
+  printf '%s\n' '[1,"LAB",[2,"h","Heartbeat",{}],[3,"h",{"currentTime":"2026-12-25T12:00:00Z"}]]' |
+    qemu-x86_64 -cpu qemu64 ./ocpp-shadow | grep -F '"matched":1'
+  {
+    echo "source=$SOURCE_HEAD checkout=$(git rev-parse HEAD) run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT"
+    echo "Blood generic C++ x86-64 baseline=$baseline observer=$observer classic=$publisher"
+    sha256sum ocpp-shadow windows.txt simulation.json "$work/$baseline.tgz" "$work/$observer.tgz"
+    cat /etc/os-release
+    dpkg-query -W
+    ldd ocpp-shadow
+    readelf -n -V -d ocpp-shadow
+  } > provenance.txt
+  sha256sum ocpp-shadow
+  "$py" - <<'PY'
+import re, subprocess
+v = subprocess.check_output(["readelf","-V","ocpp-shadow"],text=True)
+for k, cap in [("GLIBC",(2,39)),("GLIBCXX",(3,4,33)),("OPENSSL",(3,0,0))]:
+    high = max(tuple(map(int,t.split("."))) for t in re.findall(k+r"_([0-9.]+)",v))
+    print(k,high)
+    assert high <= cap
+PY
+  openssl cms -encrypt -binary -aes-256-gcm -in ocpp-shadow -outform DER \
     -out shadow.cms shadow/window.crt
   sha256sum shadow.cms | tee -a provenance.txt
 fi
