@@ -282,7 +282,7 @@ with tempfile.TemporaryDirectory() as work:
     for args in ("transaction-soc --cp OTHER --transaction " + str(open_id),
                  "transaction-soc --cp SIM --transaction 0", "explain --cp SIM"):
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
-    run(blood, "txn --active", 2)
+    compare("txn --active")
     for args in ("txn --events -j", "txn 1 --active -j", "txn -c -1 -j", "txn -n 0 -j",
                  "txn --today --since 1d -j", "txn --between 2026-01-02 2026-01-01 -j",
                  "events --since invalid -j", "events --since 2026-01-02 --until 2026-01-01 -j",
@@ -304,6 +304,22 @@ with tempfile.TemporaryDirectory() as work:
         compare(args)
     one = json.loads(run(blood, f"export --after {first-1} --limit 1 -j"))["data"]
     assert one["energy"] == [] and one["transactions"][0]["live_energy_wh"] == 1200
+    for args in ("txn", "txn -T", "txn --active", "events --only MeterValues",
+                 "status --cp SIM", "status --cp missing", "status --charging --cp SIM"):
+        compare(args)
+    for target in (open_id, tx):
+        for flags in ("", " -T", " --events", " -L"):
+            args = f"txn {target}" + flags
+            actual = run(blood, args)
+            expected = run(classic, args)
+            assert f"Archive:      {file}" in actual
+            def without_archive(report):
+                return [line for line in report.splitlines() if not line.startswith("Archive:      ")]
+            assert without_archive(actual) == without_archive(expected), (args, actual, expected)
+    for args in ("status", "status --charging"):
+        def observed_table(exe):
+            return run(exe, args).split("Data dir: ", 1)[1].splitlines()[1:]
+        assert observed_table(classic) == observed_table(blood)
     # Compare actual stdio transcripts. Neither process is given any execute option.
     def rpc(method, params=None):
         return dict(jsonrpc="2.0", method=method, params=params or {}, id=1)
