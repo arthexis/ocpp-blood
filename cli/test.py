@@ -398,7 +398,17 @@ with tempfile.TemporaryDirectory() as work:
     assert subprocess.run(command + ["--enable-execute"], input=b"", capture_output=True).returncode == 2
     assert subprocess.run(command, input=b"x" * 131073, capture_output=True).returncode == 1
 
-    for args in ("profile", "rfid", "profile templates", "profile help max-power"):
+    compare("rfid report SYNTH")
+    compare("rfid report ABSENT")
+    policy = paths[blood] / "rfid.csv"
+    policy.write_text("rfid,name,enabled\nABSENT,CANARY,false\n")
+    policy.chmod(0o600)
+    assert "CANARY" not in run(blood, "rfid report", 2)
+    compare("rfid report ABSENT")
+    policy.unlink()
+    run(blood, "rfid report " + "X" * 21, 2)
+    assert run(classic, "rfid").replace(str(Path.home()) + "/ocpp-csms-data", "~/ocpp-csms-data") == run(blood, "rfid")
+    for args in ("profile", "profile templates", "profile help max-power"):
         compare(args)
     for exe in (classic, blood):
         result = subprocess.run([exe, "--data-dir", str(paths[exe]), "profile", "help", "missing"],

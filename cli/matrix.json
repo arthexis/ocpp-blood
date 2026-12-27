@@ -4258,7 +4258,7 @@
    }
   ],
   "help": "usage: ocpp-csms rfid report [-h] [tag]\n\npositional arguments:\n  tag         OCPP RFID/idTag for detailed reporting\n\noptions:\n  -h, --help  show this help message and exit\n",
-  "support": "help only",
+  "support": "tagged only",
   "usage": "usage: ocpp-csms rfid report [-h] [tag]\n"
  },
  "rfid version": {

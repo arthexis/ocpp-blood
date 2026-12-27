@@ -116,7 +116,7 @@ def select(db, a):
 
 
 def transactions(db, a, render):
-    from human import detail, output, summarize
+    from human import detail, output
     rows = select(db, a)
     if a.json:
         for item in rows:
@@ -141,6 +141,26 @@ def transactions(db, a, render):
             return output(lines)
         print(f"Transaction {a.transaction_id} not found.")
         return
+    print_table(rows, a)
+
+
+def tagged_report(db, a):
+    if not a.id_tag or not a.id_tag.isprintable() or len(a.id_tag) > 20:
+        raise ValueError("expected a printable OCPP 1.6 tag")
+    rows = select(db, a)
+    known = [r["energy_wh"] for r in rows
+             if r["energy_wh"] is not None and r["energy_wh"] >= 0]
+    wh = sum(known)
+    total = f"{wh / 1000:.3f} kWh" if wh >= 1000 else f"{wh} Wh"
+    if len(known) != len(rows):
+        total += f" ({len(known)} of {len(rows)} transactions)"
+    print(f"RFID {a.id_tag}\n")
+    print_table(rows, a)
+    print(f"\nTransactions: {len(rows)}\nEnergy:       {total}")
+
+
+def print_table(rows, a):
+    from human import summarize
     if not rows:
         print("No transactions.")
         return

@@ -48,6 +48,7 @@ for key in ("profile", "rfid"):
 matrix["profile templates"].update(support="catalog", catalog=format_profile_template_list())
 matrix["profile help"].update(support="catalog", templates={
     t.name: format_profile_template_help(t) for t in list_profile_templates()})
+matrix["rfid report"]["support"] = "tagged only"
 Path("matrix.json").write_text(json.dumps(matrix, sort_keys=True, indent=1,
                                           default=str).replace(str(Path.home()) + "/ocpp-csms-data", "~/ocpp-csms-data") + "\n")
 print(len(matrix), "paths")

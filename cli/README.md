@@ -158,8 +158,8 @@ Grouped by the first dependency to resolve. Mixed paths retain restrictions.
 
 * Local syntax and catalog (11) — `auth`, `data`, `data-transfer`, `firmware`, `rating`, `rfid cache`, `tls`, `profile`, `rfid`, `profile help`, `profile templates`
 * Recorded evidence or native projection (5) — `diagnose`, `firmware history`, `firmware status`, `reserve`, `rfid report`
-* Private files, receipts or policy (8) — `auth status`, `diagnose receipt`, `diagnose list`, `diagnose show`, `diagnose status`, `firmware check`, `rfid export`, `tls check`
-* Live authority or mutation (33) — `auth basic`, `avail`, `availability`, `capabilities`, `data reset`, `data-transfer send`, `diagnose request`, `diagnose submit`, `firmware update`, `init`, `profile clear`, `profile composite`, `profile send`, `profile supported`, `rating clear`, `rating set`, `reserve cancel`, `reserve create`, `rfid cache clear`, `rfid clear`, `rfid edit`, `rfid version`, `serve`, `start`, `tls config`, `tls disable`, `tls enable`, `tls reload`, `tls status`, `trigger`, `txn start`, `txn stop`, `unlock`
+* Private files, receipts or policy (7) — `auth status`, `diagnose receipt`, `diagnose list`, `diagnose show`, `diagnose status`, `firmware check`, `tls check`
+* Live authority or mutation (34) — `auth basic`, `avail`, `availability`, `capabilities`, `data reset`, `data-transfer send`, `diagnose request`, `diagnose submit`, `firmware update`, `init`, `profile clear`, `profile composite`, `profile send`, `profile supported`, `rating clear`, `rating set`, `reserve cancel`, `reserve create`, `rfid cache clear`, `rfid clear`, `rfid edit`, `rfid export`, `rfid version`, `serve`, `start`, `tls config`, `tls disable`, `tls enable`, `tls reload`, `tls status`, `trigger`, `txn start`, `txn stop`, `unlock`
 
 At v14 bare profile and rfid display help. The two profile catalog commands
 read pinned text offline. No charging profile is constructed or sent.
@@ -178,3 +178,7 @@ from past transactions is safe. Future private inputs need an owner-only,
 versioned, read-only adapter with explicit source, freshness, redaction and
 tests for absent, stale, malformed and linked files. Keep offline preflight
 separate from live checks. No controller fallback.
+
+Tagged rfid report reads only transactions matching one explicit printable
+tag (1 to 20 characters). Totals exclude missing and negative deltas.
+Tests use synthetic identifiers. No policy or cache file is opened.
