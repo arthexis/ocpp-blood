@@ -176,6 +176,8 @@ with tempfile.TemporaryDirectory() as work:
             left, right = normalize(left), normalize(right)
         assert left == right, (args, left, right)
 
+    for args in ("cp SIM", "cp SIM -j", "cp missing", "cps", "cps --charging", "energy", "energy -j"):
+        compare(args)
     for _ in range(2):
         append("Heartbeat", {}, {})
     compare("events -n 2")
@@ -320,6 +322,12 @@ with tempfile.TemporaryDirectory() as work:
         def observed_table(exe):
             return run(exe, args).split("Data dir: ", 1)[1].splitlines()[1:]
         assert observed_table(classic) == observed_table(blood)
+    for args in ("cp SIM", "cp SIM -j", "cp missing -j", "cps", "cps -j", "cps --charging -j",
+                 "energy", "energy -L", "energy --cp SIM -j", "energy --cp none", "energy -c 3 -j",
+                 "energy --since 2026-01-07 --until 2026-01-07 -j", "energy -c 4 -j"):
+        compare(args)
+    for args in ("energy -c -1", "energy --since invalid", "energy --since 2026-01-02 --until 2026-01-01", "cp"):
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
     # Compare actual stdio transcripts. Neither process is given any execute option.
     def rpc(method, params=None):
         return dict(jsonrpc="2.0", method=method, params=params or {}, id=1)
