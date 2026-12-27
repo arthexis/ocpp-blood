@@ -61,3 +61,5 @@ Active means an open ledger row. Only observed busy states qualify for
 status --charging. Evidence scans and output pages fail above 1000 rows.
 Raw event output is opt-in and can include sensitive identifiers. Use private
 synthetic copies only. No command reads a classic ledger or creates a socket.
+
+Pinned classic export/v1 returns null last_activity_at because its UTC converter accepts strings but receives a datetime. This field participates in revision_fingerprint. The standalone txn/v1 projection keeps its ISO timestamp.

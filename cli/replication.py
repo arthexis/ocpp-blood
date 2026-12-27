@@ -128,14 +128,11 @@ def project(tx, meters):
     initial, final = tx["meter_start"], tx["meter_stop"]
     readings, times = [], []
     latest = delta = None
-    activity = [instant(tx[k]) for k in ("started_at", "stopped_at") if tx[k]]
     for i, row in enumerate(meters):
         for j, entry in enumerate(json.loads(row["payload_json"]).get("meterValue", [])):
             stamp = utc(entry.get("timestamp"))
             times.append(dict(payload_index=i, sample_index=j, event_at=stamp,
                               received_at=utc(row["received_at"])))
-            if stamp:
-                activity.append(instant(stamp))
             for sample in entry.get("sampledValue", []):
                 value = number(sample)
                 if value is None:
@@ -155,7 +152,9 @@ def project(tx, meters):
                 rfid=tx["id_tag"], state=tx["state"], active=active,
                 started_at=utc(tx["started_at"], "milliseconds"), stopped_at=utc(tx["stopped_at"], "milliseconds"),
                 meter_start_wh=initial, meter_stop_wh=final, energy_wh=None if final is None else final - initial,
-                last_activity_at=iso(max(activity)), start_event_at=utc(tx["started_at"]),
+                # Pinned export/v1 maps the datetime from transaction_item to null.
+                # txn/v1 separately retains its ISO activity time.
+                last_activity_at=None, start_event_at=utc(tx["started_at"]),
                 stop_event_at=utc(tx["stopped_at"]), start_received_at=utc(tx["start_received_at"]),
                 stop_received_at=utc(tx["stop_received_at"]), meter_sample_times=times,
                 soc_start=readings[0] if len(readings) > 1 else None, soc_end=readings[-1] if readings else None,
