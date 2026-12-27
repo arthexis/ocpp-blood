@@ -1,0 +1,44 @@
+# Offline command compatibility v1 (partial, #14)
+
+Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
+[matrix.json](matrix.json) inventories 79 parser paths including root,
+aliases and the detached txn parser. Each entry lists support, help, usage,
+defaults, types, flags, groups and choices. Run inventory.py with only
+the pinned reference installed in an isolated build environment. Home is
+normalized to ~. Help describes the **reference**, including unavailable
+operations. It does not imply operational support. Help-only entries exit
+2 on execution. Runtime outcomes for those classic commands remain unaudited.
+
+Use `cli/ocpp-csms --data-dir DIR events -j` in this checkout with Python
+3.11+ and SQLite 3.40+. No classic imports at runtime. Use only a trusted,
+sealed standalone Blood v2 snapshot named blood.db with private directory
+0700 and file 0600. Never point this at a live database. Immutable reads
+assume no concurrent writer or replacement. Classic normally discovers
+the installed systemd data path then ~/ocpp-csms-data. Blood deliberately
+requires explicit input. Runtime reads no service configuration and has
+no control socket, installation, automatic Discover or MCP entry point.
+
+|Path|Observed reference and coverage|Remaining differences|
+|---|---|---|
+|help, -h, --help|0, reference text, width 80|Static help, normalized home, no general option abbreviation|
+|--version|2, unrecognized. Package version 0.1.0|No invented version verb|
+|status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live, RFID, transaction or connector inference. Human output blocked|
+|inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Only history without reconciliation inputs. Live/deep and warnings unverified|
+|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, only/exclude, count|Inbound only. Human empty case only. No duration, time window, multiple txn, follow, raw or unlimited|
+|export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time and cursor validity. JSON limited by status projection. No config history|
+|reset|Public CLI exits 2. In-process fixture compares Soft/Hard request, Accepted 0, rejection, timeout, denied or unconfirmed 1|No production authorization or transport. No retry. No MCP parity claim|
+|All others including config and service verbs|Help only|Need independent fixtures for each output, authorization and failure path|
+
+Read commands reject invalid arguments with code 2. Blood caps pages at
+1000 and filters at 32 fragments. Unsupported projections fail explicitly.
+Status and inspection currently accept only Heartbeat/BootNotification histories
+without transactions. Stopped and disconnected refer to the offline copy.
+Null policy means unknown here. Do not use results to authorize charging.
+Host management stays external. Discover remains manual only.
+
+Bookworm CI compares actual executables on separate synthetic databases.
+Only source ID, export time and schema version differ by design in the
+tested JSON. Error checks compare the final diagnostic line. The n=5 median
+includes process startup and two rows. It cannot establish sustained performance,
+field parity or P6 acceptance. No hardware, production service or tests of
+real control are involved.

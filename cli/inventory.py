@@ -1,0 +1,39 @@
+"""Build-time only. Run with pinned classic installed on a disposable host."""
+import argparse
+import json
+import os
+from pathlib import Path
+from ocpp_csms.cli import build_parser, build_txn_operations_parser
+
+os.environ["COLUMNS"] = "80"
+root, commands = build_parser()
+root.set_defaults(data_dir="~/ocpp-csms-data")
+matrix = {}
+
+
+def inventory(parser, path):
+    fields = []
+    groups = [[a.dest for a in group._group_actions]
+              for group in parser._mutually_exclusive_groups]
+    for a in parser._actions:
+        if isinstance(a, argparse._SubParsersAction):
+            for name, sub in a.choices.items():
+                inventory(sub, (path + " " + name).strip())
+        fields.append(dict(dest=a.dest, flags=a.option_strings, nargs=a.nargs,
+                           action=type(a).__name__, type=getattr(a.type, "__name__", None),
+                           choices=list(a.choices) if a.choices is not None else None,
+                           default=a.default, required=a.required, help=a.help))
+    matrix[path] = dict(help=parser.format_help(), usage=parser.format_usage(),
+                        fields=fields, exclusive=groups,
+                        support={"": "help", "help": "help", "status": "snapshot",
+                                 "inspect": "offline", "events": "bounded", "export": "page",
+                                 "reset": "simulation only"}.get(path, "help only"))
+
+
+inventory(root, "")
+inventory(build_txn_operations_parser(), "txn")
+# Restore txn [ID] while keeping detached operation children.
+inventory(commands["txn"], "txn")
+Path("matrix.json").write_text(json.dumps(matrix, sort_keys=True, indent=1,
+                                          default=str).replace(str(Path.home()) + "/ocpp-csms-data", "~/ocpp-csms-data") + "\n")
+print(len(matrix), "paths")

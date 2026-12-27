@@ -1,0 +1,5358 @@
+{
+ "": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": "~/ocpp-csms-data",
+    "dest": "data_dir",
+    "flags": [
+     "--data-dir"
+    ],
+    "help": "Writable data directory (default: %(default)s",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "init",
+     "serve",
+     "start",
+     "reset",
+     "close-idle-session",
+     "trigger",
+     "avail",
+     "availability",
+     "unlock",
+     "capabilities",
+     "reconcile",
+     "inspect",
+     "cp",
+     "cps",
+     "reserve",
+     "data",
+     "data-transfer",
+     "firmware",
+     "diagnose",
+     "config",
+     "profile",
+     "energy",
+     "export",
+     "rfid",
+     "tls",
+     "auth",
+     "report",
+     "rating",
+     "transaction-soc",
+     "status",
+     "events",
+     "faults",
+     "alerts",
+     "explain",
+     "txn",
+     "help"
+    ],
+    "default": null,
+    "dest": "command",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms [-h] [--data-dir DATA_DIR]\n                 {init,serve,start,reset,close-idle-session,trigger,avail,availability,unlock,capabilities,reconcile,inspect,cp,cps,reserve,data,data-transfer,firmware,diagnose,config,profile,energy,export,rfid,tls,auth,report,rating,transaction-soc,status,events,faults,alerts,explain,txn,help}\n                 ...\n\nSmall OCPP 1.6J CSMS appliance.\n\npositional arguments:\n  {init,serve,start,reset,close-idle-session,trigger,avail,availability,unlock,capabilities,reconcile,inspect,cp,cps,reserve,data,data-transfer,firmware,diagnose,config,profile,energy,export,rfid,tls,auth,report,rating,transaction-soc,status,events,faults,alerts,explain,txn,help}\n    init                Initialize appliance storage\n    serve               Run the OCPP server\n    start               Request a remote charging session\n    reset               Request charger reset\n    close-idle-session  Close one exact idle WebSocket (authorized maintenance\n                        only)\n    trigger             Request an OCPP message from a connected charge point\n    avail (availability)\n                        Set charge point or connector availability\n    unlock              Request physical connector unlock\n    capabilities        Read advertised charger feature profiles\n    reconcile           Compare persisted connector statuses and transaction\n                        state without changes\n    inspect             Investigate charger state with passive evidence and\n                        safe live queries\n    cp                  Show one charge point and its connectors\n    cps                 List known charge points\n    reserve             List, inspect, create or cancel reservations\n    data                Inspect or archive appliance test data\n    data-transfer       Send vendor-specific OCPP DataTransfer\n    firmware            Request charger firmware update and inspect reported\n                        progress\n    diagnose            Inspect diagnostic history or explicitly request\n                        charger diagnostics\n    config              Read or change charger configuration\n    profile             Inspect and apply Smart Charging profiles\n    energy              Show normalized charger energy telemetry\n    export              Export cursor-addressed OCPP data for forwarding\n    rfid                Inspect and manage RFID authorization (use rfid edit\n                        to open rfid.csv)\n    tls                 Manage TLS configuration and readiness\n    auth                Manage WebSocket authentication\n    report              Transaction, alert, and charger health report\n    rating              Configure nominal charger/connector power (not a\n                        charging limit)\n    transaction-soc     Read bounded historical SoC metadata without replaying\n                        events\n    status              Show appliance or charger status\n    events              Show recorded events\n    faults              Show recorded connector faults with original charger\n                        timestamps\n    alerts              Show exceptional events without grouping\n    explain             Show charger evidence for a time window\n    txn                 Inspect archived transactions\n    help                Show commands and parameters\n\noptions:\n  -h, --help            show this help message and exit\n  --data-dir DATA_DIR   Writable data directory (default: ~/ocpp-csms-data\n",
+  "support": "help",
+  "usage": "usage: ocpp-csms [-h] [--data-dir DATA_DIR]\n                 {init,serve,start,reset,close-idle-session,trigger,avail,availability,unlock,capabilities,reconcile,inspect,cp,cps,reserve,data,data-transfer,firmware,diagnose,config,profile,energy,export,rfid,tls,auth,report,rating,transaction-soc,status,events,faults,alerts,explain,txn,help}\n                 ...\n"
+ },
+ "alerts": {
+  "exclusive": [
+   [
+    "limit",
+    "no_limit"
+   ]
+  ],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "transaction",
+    "flags": [
+     "--transaction",
+     "--txn"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "Lower timestamp bound",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "Upper timestamp bound",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": "100",
+    "dest": "limit",
+    "flags": [
+     "-n",
+     "--limit"
+    ],
+    "help": "Alert count or duration",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "no_limit",
+    "flags": [
+     "-N",
+     "--no-limit"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "raw",
+    "flags": [
+     "--raw"
+    ],
+    "help": "Include diagnostic details (requires --json)",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "local_time",
+    "flags": [
+     "-L",
+     "--local-time"
+    ],
+    "help": "Display alert timestamps in the host local timezone",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "verbose",
+    "flags": [
+     "--verbose"
+    ],
+    "help": "Include diagnostic details",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms alerts [-h] [--cp CHARGER] [--transaction TRANSACTION]\n                        [--since SINCE] [--until UNTIL] [-n LIMIT | -N] [-j]\n                        [--raw] [-L] [--verbose]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  --transaction TRANSACTION, --txn TRANSACTION\n  --since SINCE         Lower timestamp bound\n  --until UNTIL         Upper timestamp bound\n  -n LIMIT, --limit LIMIT\n                        Alert count or duration\n  -N, --no-limit\n  -j, --json\n  --raw                 Include diagnostic details (requires --json)\n  -L, --local-time      Display alert timestamps in the host local timezone\n  --verbose             Include diagnostic details\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms alerts [-h] [--cp CHARGER] [--transaction TRANSACTION]\n                        [--since SINCE] [--until UNTIL] [-n LIMIT | -N] [-j]\n                        [--raw] [-L] [--verbose]\n"
+ },
+ "auth": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "basic",
+     "status"
+    ],
+    "default": null,
+    "dest": "auth_action",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms auth [-h] {basic,status} ...\n\npositional arguments:\n  {basic,status}\n    basic         Configure HTTP Basic credentials for one charge point\n    status        Show authentication mode without secrets\n\noptions:\n  -h, --help      show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms auth [-h] {basic,status} ...\n"
+ },
+ "auth basic": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cp",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Optional known charge-point ID (otherwise first valid connection claims it)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "limit",
+    "flags": [
+     "--limit"
+    ],
+    "help": "Pending enrollment lifetime, e.g. 3d; required without --cp",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms auth basic [-h] [--cp CP] [--limit LIMIT]\n\noptions:\n  -h, --help     show this help message and exit\n  --cp CP        Optional known charge-point ID (otherwise first valid\n                 connection claims it)\n  --limit LIMIT  Pending enrollment lifetime, e.g. 3d; required without --cp\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms auth basic [-h] [--cp CP] [--limit LIMIT]\n"
+ },
+ "auth status": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms auth status [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms auth status [-h]\n"
+ },
+ "avail": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional with one connection)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print OCPP response as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "enable",
+     "disable"
+    ],
+    "default": null,
+    "dest": "action",
+    "flags": [],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 0,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Connector ID (0 = whole charge point)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms avail [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n                       {enable,disable}\n\npositional arguments:\n  {enable,disable}\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Charge point ID (optional with one connection)\n  -j, --json            Print OCPP response as JSON\n  -c CONNECTOR, --connector CONNECTOR\n                        Connector ID (0 = whole charge point)\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms avail [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n                       {enable,disable}\n"
+ },
+ "availability": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional with one connection)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print OCPP response as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "enable",
+     "disable"
+    ],
+    "default": null,
+    "dest": "action",
+    "flags": [],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 0,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Connector ID (0 = whole charge point)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms avail [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n                       {enable,disable}\n\npositional arguments:\n  {enable,disable}\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Charge point ID (optional with one connection)\n  -j, --json            Print OCPP response as JSON\n  -c CONNECTOR, --connector CONNECTOR\n                        Connector ID (0 = whole charge point)\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms avail [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n                       {enable,disable}\n"
+ },
+ "capabilities": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter to charge point",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print JSON output",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms capabilities [-h] [--cp CHARGER] [-j]\n\noptions:\n  -h, --help    show this help message and exit\n  --cp CHARGER  Filter to charge point\n  -j, --json    Print JSON output\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms capabilities [-h] [--cp CHARGER] [-j]\n"
+ },
+ "close-idle-session": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Exact charge point ID",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "session_id",
+    "flags": [
+     "--session-id"
+    ],
+    "help": "Exact current discovery session ID",
+    "nargs": null,
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms close-idle-session [-h] --cp CHARGER_OPTION --session-id\n                                    SESSION_ID\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER_OPTION   Exact charge point ID\n  --session-id SESSION_ID\n                        Exact current discovery session ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms close-idle-session [-h] --cp CHARGER_OPTION --session-id\n                                    SESSION_ID\n"
+ },
+ "config": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID when more than one charger is connected",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "items",
+    "flags": [],
+    "help": "Keys to read, set KEY VALUE, download, or diff FILE [FILE]",
+    "nargs": "*",
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "show_sensitive",
+    "flags": [
+     "--show-sensitive"
+    ],
+    "help": "Do not mask sensitive configuration values",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print a downloaded snapshot as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "output",
+    "flags": [
+     "--output"
+    ],
+    "help": "Write a downloaded JSON snapshot to this file",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms config [-h] [--cp CHARGER] [--show-sensitive] [-j]\n                        [--output OUTPUT]\n                        [KEY ...]\n\npositional arguments:\n  KEY               Keys to read, set KEY VALUE, download, or diff FILE [FILE]\n\noptions:\n  -h, --help        show this help message and exit\n  --cp CHARGER      Explicit charge point ID when more than one charger is\n                    connected\n  --show-sensitive  Do not mask sensitive configuration values\n  -j, --json        Print a downloaded snapshot as JSON\n  --output OUTPUT   Write a downloaded JSON snapshot to this file\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms config [-h] [--cp CHARGER] [--show-sensitive] [-j]\n                        [--output OUTPUT]\n                        [KEY ...]\n"
+ },
+ "cp": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [],
+    "help": "Charge point ID",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print machine-readable charge point status",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms cp [-h] [-j] charger\n\npositional arguments:\n  charger     Charge point ID\n\noptions:\n  -h, --help  show this help message and exit\n  -j, --json  Print machine-readable charge point status\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms cp [-h] [-j] charger\n"
+ },
+ "cps": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "charging",
+    "flags": [
+     "--charging"
+    ],
+    "help": "Show only charge points with active transactions",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print machine-readable charge point status",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms cps [-h] [--charging] [-j]\n\noptions:\n  -h, --help  show this help message and exit\n  --charging  Show only charge points with active transactions\n  -j, --json  Print machine-readable charge point status\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms cps [-h] [--charging] [-j]\n"
+ },
+ "data": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "reset"
+    ],
+    "default": null,
+    "dest": "data_command",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms data [-h] {reset} ...\n\npositional arguments:\n  {reset}\n    reset     Archive all test data and initialize clean storage\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms data [-h] {reset} ...\n"
+ },
+ "data reset": {
+  "exclusive": [
+   [
+    "undo",
+    "all",
+    "cp"
+   ]
+  ],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "undo",
+    "flags": [
+     "--undo"
+    ],
+    "help": "Restore verified reset archive, offline only",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "all",
+    "flags": [
+     "--all"
+    ],
+    "help": "Archive and reset the entire application data directory",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cp",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Delete records for only this charge-point identity",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "dry_run",
+    "flags": [
+     "--dry-run"
+    ],
+    "help": "Check safety without modifying files",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms data reset [-h] (--undo ARCHIVE | --all | --cp NAME)\n                            [--dry-run]\n\noptions:\n  -h, --help      show this help message and exit\n  --undo ARCHIVE  Restore verified reset archive, offline only\n  --all           Archive and reset the entire application data directory\n  --cp NAME       Delete records for only this charge-point identity\n  --dry-run       Check safety without modifying files\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms data reset [-h] (--undo ARCHIVE | --all | --cp NAME)\n                            [--dry-run]\n"
+ },
+ "data-transfer": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "send"
+    ],
+    "default": null,
+    "dest": "transfer_action",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms data-transfer [-h] {send} ...\n\npositional arguments:\n  {send}\n    send      Send vendor DataTransfer to a connected charge point\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms data-transfer [-h] {send} ...\n"
+ },
+ "data-transfer send": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "vendor",
+    "flags": [
+     "--vendor"
+    ],
+    "help": "OCPP vendorId",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "message_id",
+    "flags": [
+     "--message-id"
+    ],
+    "help": "Optional vendor messageId",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "data",
+    "flags": [
+     "--data"
+    ],
+    "help": "Optional opaque string payload (including JSON text)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms data-transfer send [-h] [--cp CHARGER] --vendor VENDOR\n                                    [--message-id MESSAGE_ID] [--data DATA]\n                                    [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER\n  --vendor VENDOR       OCPP vendorId\n  --message-id MESSAGE_ID\n                        Optional vendor messageId\n  --data DATA           Optional opaque string payload (including JSON text)\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms data-transfer send [-h] [--cp CHARGER] --vendor VENDOR\n                                    [--message-id MESSAGE_ID] [--data DATA]\n                                    [-j]\n"
+ },
+ "diagnose": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp",
+     "--charger"
+    ],
+    "help": "Charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "list",
+    "flags": [
+     "--list"
+    ],
+    "help": "Explicitly list stored diagnostics (default)",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "location",
+    "flags": [
+     "--location"
+    ],
+    "help": "Charger-reachable HTTP(S)/FTP(S) upload URL; required to request an upload",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "Diagnostic start time or history filter (ISO-8601 or relative)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "Diagnostic stop time for upload requests",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "retries",
+    "flags": [
+     "--retries"
+    ],
+    "help": "Upload retries for upload requests",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "retry_interval",
+    "flags": [
+     "--retry-interval"
+    ],
+    "help": "Retry interval in seconds for upload requests",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 100,
+    "dest": "limit",
+    "flags": [
+     "-n",
+     "--limit"
+    ],
+    "help": "Maximum history events (default: 100)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "request",
+     "submit",
+     "receipt",
+     "status",
+     "list",
+     "show"
+    ],
+    "default": null,
+    "dest": "diagnostic_operation",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms diagnose [-h] [--cp CHARGER] [--list] [--location LOCATION]\n                          [--since SINCE] [--until UNTIL] [--retries RETRIES]\n                          [--retry-interval RETRY_INTERVAL] [-n LIMIT] [-j]\n                          {request,submit,receipt,status,list,show} ...\n\npositional arguments:\n  {request,submit,receipt,status,list,show}\n    request             Request diagnostics using the configured HTTPS\n                        receiver\n    submit              Submit one identified Collector diagnostic request\n                        (JSON receipt)\n    receipt             Read exact identified diagnostic receipt (JSON)\n    status              Inspect locally received diagnostic uploads\n    list                Inspect locally received diagnostic uploads\n    show                Inspect locally received diagnostic uploads\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER, --charger CHARGER\n                        Charge point ID\n  --list                Explicitly list stored diagnostics (default)\n  --location LOCATION   Charger-reachable HTTP(S)/FTP(S) upload URL; required\n                        to request an upload\n  --since SINCE         Diagnostic start time or history filter (ISO-8601 or\n                        relative)\n  --until UNTIL         Diagnostic stop time for upload requests\n  --retries RETRIES     Upload retries for upload requests\n  --retry-interval RETRY_INTERVAL\n                        Retry interval in seconds for upload requests\n  -n LIMIT, --limit LIMIT\n                        Maximum history events (default: 100)\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms diagnose [-h] [--cp CHARGER] [--list] [--location LOCATION]\n                          [--since SINCE] [--until UNTIL] [--retries RETRIES]\n                          [--retry-interval RETRY_INTERVAL] [-n LIMIT] [-j]\n                          {request,submit,receipt,status,list,show} ...\n"
+ },
+ "diagnose list": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "local",
+     "collector"
+    ],
+    "default": "local",
+    "dest": "destination",
+    "flags": [
+     "--destination"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms diagnose list [-h] [--cp CHARGER]\n                               [--destination {local,collector}] [--json]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  --destination {local,collector}\n  --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms diagnose list [-h] [--cp CHARGER]\n                               [--destination {local,collector}] [--json]\n"
+ },
+ "diagnose receipt": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "source_id",
+    "flags": [
+     "--source-id"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "lab",
+    "flags": [
+     "--lab"
+    ],
+    "help": "==SUPPRESS==",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "request_id",
+    "flags": [
+     "--request-id"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms diagnose receipt [-h] --cp CHARGER --source-id SOURCE_ID\n                                  --request-id REQUEST_ID\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER\n  --source-id SOURCE_ID\n  --request-id REQUEST_ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms diagnose receipt [-h] --cp CHARGER --source-id SOURCE_ID\n                                  --request-id REQUEST_ID\n"
+ },
+ "diagnose request": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (default: unique connected charger)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "Charger diagnostics start time",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "Charger diagnostics end time",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "retries",
+    "flags": [
+     "--retries"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "retry_interval",
+    "flags": [
+     "--retry-interval"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "limit",
+    "flags": [
+     "--limit"
+    ],
+    "help": "Maximum seconds to wait for OCPP response (default: unlimited)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "local",
+     "collector"
+    ],
+    "default": "local",
+    "dest": "destination",
+    "flags": [
+     "--destination"
+    ],
+    "help": "Explicit diagnostic upload destination",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "follow",
+    "flags": [
+     "--follow"
+    ],
+    "help": "Follow charger status and file receipt until completion or failure",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms diagnose request [-h] [--cp CHARGER] [--since SINCE]\n                                  [--until UNTIL] [--retries RETRIES]\n                                  [--retry-interval RETRY_INTERVAL]\n                                  [--limit LIMIT]\n                                  [--destination {local,collector}] [--follow]\n                                  [--json]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Charge point ID (default: unique connected charger)\n  --since SINCE         Charger diagnostics start time\n  --until UNTIL         Charger diagnostics end time\n  --retries RETRIES\n  --retry-interval RETRY_INTERVAL\n  --limit LIMIT         Maximum seconds to wait for OCPP response (default:\n                        unlimited)\n  --destination {local,collector}\n                        Explicit diagnostic upload destination\n  --follow              Follow charger status and file receipt until\n                        completion or failure\n  --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms diagnose request [-h] [--cp CHARGER] [--since SINCE]\n                                  [--until UNTIL] [--retries RETRIES]\n                                  [--retry-interval RETRY_INTERVAL]\n                                  [--limit LIMIT]\n                                  [--destination {local,collector}] [--follow]\n                                  [--json]\n"
+ },
+ "diagnose show": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "local",
+     "collector"
+    ],
+    "default": "local",
+    "dest": "destination",
+    "flags": [
+     "--destination"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "id",
+    "flags": [
+     "--id"
+    ],
+    "help": "Upload request ID; default: latest",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms diagnose show [-h] [--cp CHARGER]\n                               [--destination {local,collector}] [--json]\n                               [--id ID]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  --destination {local,collector}\n  --json\n  --id ID               Upload request ID; default: latest\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms diagnose show [-h] [--cp CHARGER]\n                               [--destination {local,collector}] [--json]\n                               [--id ID]\n"
+ },
+ "diagnose status": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "local",
+     "collector"
+    ],
+    "default": "local",
+    "dest": "destination",
+    "flags": [
+     "--destination"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms diagnose status [-h] [--cp CHARGER]\n                                 [--destination {local,collector}] [--json]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  --destination {local,collector}\n  --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms diagnose status [-h] [--cp CHARGER]\n                                 [--destination {local,collector}] [--json]\n"
+ },
+ "diagnose submit": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "source_id",
+    "flags": [
+     "--source-id"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "lab",
+    "flags": [
+     "--lab"
+    ],
+    "help": "==SUPPRESS==",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "request_id",
+    "flags": [
+     "--request-id"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 20,
+    "dest": "limit",
+    "flags": [
+     "--limit"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms diagnose submit [-h] --cp CHARGER --source-id SOURCE_ID\n                                 --request-id REQUEST_ID [--limit LIMIT]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER\n  --source-id SOURCE_ID\n  --request-id REQUEST_ID\n  --limit LIMIT\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms diagnose submit [-h] --cp CHARGER --source-id SOURCE_ID\n                                 --request-id REQUEST_ID [--limit LIMIT]\n"
+ },
+ "energy": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Filter by connector ID",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "ISO-8601 lower sample timestamp bound",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "ISO-8601 upper sample timestamp bound",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "local_time",
+    "flags": [
+     "-L",
+     "--local-time"
+    ],
+    "help": "Display sample timestamps in the host local timezone",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print the stable machine-readable energy contract",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms energy [-h] [--cp CHARGER] [-c CONNECTOR] [--since SINCE]\n                        [--until UNTIL] [-L] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  -c CONNECTOR, --connector CONNECTOR\n                        Filter by connector ID\n  --since SINCE         ISO-8601 lower sample timestamp bound\n  --until UNTIL         ISO-8601 upper sample timestamp bound\n  -L, --local-time      Display sample timestamps in the host local timezone\n  -j, --json            Print the stable machine-readable energy contract\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms energy [-h] [--cp CHARGER] [-c CONNECTOR] [--since SINCE]\n                        [--until UNTIL] [-L] [-j]\n"
+ },
+ "events": {
+  "exclusive": [
+   [
+    "limit",
+    "no_limit"
+   ]
+  ],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "transaction",
+    "flags": [
+     "--tx"
+    ],
+    "help": "Filter by one OCPP transaction ID",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "transactions",
+    "flags": [
+     "--txn"
+    ],
+    "help": "Filter by comma-separated OCPP transaction IDs",
+    "nargs": null,
+    "required": false,
+    "type": "_parse_transaction_ids"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "Lower timestamp bound (ISO-8601 or relative, e.g. 3d)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "Upper timestamp bound (ISO-8601 or relative, e.g. 12h)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "limit",
+    "flags": [
+     "-n",
+     "--limit"
+    ],
+    "help": "Event count or duration (default: 200 without --since; e.g. 1d, 72h, 1w)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "no_limit",
+    "flags": [
+     "-N",
+     "--no-limit"
+    ],
+    "help": "Return all matching events, without the default 200-event cap",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print the stable machine-readable event contract",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "raw",
+    "flags": [
+     "--raw"
+    ],
+    "help": "Include raw diagnostic payloads (requires --json)",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "follow",
+    "flags": [
+     "-f",
+     "--follow"
+    ],
+    "help": "Follow newly recorded events until Ctrl+C (JSON uses JSONL)",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "exclude",
+    "flags": [
+     "--exclude"
+    ],
+    "help": "Comma-separated, case-insensitive action substrings to hide (e.g. He,Me)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "only",
+    "flags": [
+     "--only"
+    ],
+    "help": "Comma-separated, case-insensitive action substrings to include",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "local_time",
+    "flags": [
+     "-L",
+     "--local-time"
+    ],
+    "help": "Display event timestamps in the host local timezone",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "detail",
+    "flags": [
+     "--detail"
+    ],
+    "help": "Expand additional event fields in the grouped timeline",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "verbose",
+    "flags": [
+     "--verbose"
+    ],
+    "help": "Show every original event with full payload, without grouping",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms events [-h] [--cp CHARGER] [--tx TRANSACTION]\n                        [--txn TRANSACTIONS] [--since SINCE] [--until UNTIL]\n                        [-n LIMIT | -N] [-j] [--raw] [-f] [--exclude EXCLUDE]\n                        [--only ONLY] [-L] [--detail] [--verbose]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID\n  --tx TRANSACTION      Filter by one OCPP transaction ID\n  --txn TRANSACTIONS    Filter by comma-separated OCPP transaction IDs\n  --since SINCE         Lower timestamp bound (ISO-8601 or relative, e.g. 3d)\n  --until UNTIL         Upper timestamp bound (ISO-8601 or relative, e.g. 12h)\n  -n LIMIT, --limit LIMIT\n                        Event count or duration (default: 200 without --since;\n                        e.g. 1d, 72h, 1w)\n  -N, --no-limit        Return all matching events, without the default\n                        200-event cap\n  -j, --json            Print the stable machine-readable event contract\n  --raw                 Include raw diagnostic payloads (requires --json)\n  -f, --follow          Follow newly recorded events until Ctrl+C (JSON uses\n                        JSONL)\n  --exclude EXCLUDE     Comma-separated, case-insensitive action substrings to\n                        hide (e.g. He,Me)\n  --only ONLY           Comma-separated, case-insensitive action substrings to\n                        include\n  -L, --local-time      Display event timestamps in the host local timezone\n  --detail              Expand additional event fields in the grouped timeline\n  --verbose             Show every original event with full payload, without\n                        grouping\n",
+  "support": "bounded",
+  "usage": "usage: ocpp-csms events [-h] [--cp CHARGER] [--tx TRANSACTION]\n                        [--txn TRANSACTIONS] [--since SINCE] [--until UNTIL]\n                        [-n LIMIT | -N] [-j] [--raw] [-f] [--exclude EXCLUDE]\n                        [--only ONLY] [-L] [--detail] [--verbose]\n"
+ },
+ "explain": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "at",
+    "flags": [
+     "--at"
+    ],
+    "help": "ISO-8601 center timestamp",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "ISO-8601 lower timestamp bound",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "ISO-8601 upper timestamp bound",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 10,
+    "dest": "minutes",
+    "flags": [
+     "--minutes"
+    ],
+    "help": "Minutes around --at",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms explain [-h] --cp CHARGER [--at AT] [--since SINCE]\n                         [--until UNTIL] [--minutes MINUTES]\n\noptions:\n  -h, --help         show this help message and exit\n  --cp CHARGER       Charge point ID\n  --at AT            ISO-8601 center timestamp\n  --since SINCE      ISO-8601 lower timestamp bound\n  --until UNTIL      ISO-8601 upper timestamp bound\n  --minutes MINUTES  Minutes around --at\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms explain [-h] --cp CHARGER [--at AT] [--since SINCE]\n                         [--until UNTIL] [--minutes MINUTES]\n"
+ },
+ "export": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 0,
+    "dest": "after",
+    "flags": [
+     "--after"
+    ],
+    "help": "Export OCPP events after this source cursor",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 500,
+    "dest": "limit",
+    "flags": [
+     "--limit"
+    ],
+    "help": "Maximum OCPP events in one page",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "config_history",
+    "flags": [
+     "--config-history"
+    ],
+    "help": "Read stored GetConfiguration responses only; independent backfill cursor",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print the stable machine-readable export contract",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms export [-h] [--after AFTER] [--limit LIMIT]\n                        [--config-history] [-j]\n\noptions:\n  -h, --help        show this help message and exit\n  --after AFTER     Export OCPP events after this source cursor\n  --limit LIMIT     Maximum OCPP events in one page\n  --config-history  Read stored GetConfiguration responses only; independent\n                    backfill cursor\n  -j, --json        Print the stable machine-readable export contract\n",
+  "support": "page",
+  "usage": "usage: ocpp-csms export [-h] [--after AFTER] [--limit LIMIT]\n                        [--config-history] [-j]\n"
+ },
+ "faults": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID (default: all chargers)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "CSMS receive time lower bound (ISO-8601 or relative)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "CSMS receive time upper bound (ISO-8601 or relative)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 20,
+    "dest": "limit",
+    "flags": [
+     "-n",
+     "--limit"
+    ],
+    "help": "Maximum matching fault notifications (default: 20)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "local_time",
+    "flags": [
+     "-L",
+     "--local-time"
+    ],
+    "help": "Display fault timestamps in the host local timezone",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print recorded fault details as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms faults [-h] [--cp CHARGER] [--since SINCE] [--until UNTIL]\n                        [-n LIMIT] [-L] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter by charge point ID (default: all chargers)\n  --since SINCE         CSMS receive time lower bound (ISO-8601 or relative)\n  --until UNTIL         CSMS receive time upper bound (ISO-8601 or relative)\n  -n LIMIT, --limit LIMIT\n                        Maximum matching fault notifications (default: 20)\n  -L, --local-time      Display fault timestamps in the host local timezone\n  -j, --json            Print recorded fault details as JSON\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms faults [-h] [--cp CHARGER] [--since SINCE] [--until UNTIL]\n                        [-n LIMIT] [-L] [-j]\n"
+ },
+ "firmware": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "update",
+     "check",
+     "status",
+     "history"
+    ],
+    "default": null,
+    "dest": "firmware_action",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms firmware [-h] {update,check,status,history} ...\n\npositional arguments:\n  {update,check,status,history}\n    update              Send an OCPP UpdateFirmware request\n    check               Read-only firmware update preflight\n    status              Show observed firmware status\n    history             Show firmware OCPP evidence\n\noptions:\n  -h, --help            show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms firmware [-h] {update,check,status,history} ...\n"
+ },
+ "firmware check": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "location",
+    "flags": [
+     "--location"
+    ],
+    "help": "Optional firmware URL to validate syntactically",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "offline",
+    "flags": [
+     "--offline"
+    ],
+    "help": "Use stored evidence without OCPP queries",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 8.0,
+    "dest": "timeout",
+    "flags": [
+     "--timeout"
+    ],
+    "help": "Live query timeout in seconds",
+    "nargs": null,
+    "required": false,
+    "type": "float"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms firmware check [-h] --cp CHARGER [--location LOCATION]\n                                [--offline] [--timeout TIMEOUT] [-j]\n\noptions:\n  -h, --help           show this help message and exit\n  --cp CHARGER\n  --location LOCATION  Optional firmware URL to validate syntactically\n  --offline            Use stored evidence without OCPP queries\n  --timeout TIMEOUT    Live query timeout in seconds\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms firmware check [-h] --cp CHARGER [--location LOCATION]\n                                [--offline] [--timeout TIMEOUT] [-j]\n"
+ },
+ "firmware history": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 100,
+    "dest": "limit",
+    "flags": [
+     "-n",
+     "--limit"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms firmware history [-h] [--cp CHARGER] [--since SINCE]\n                                  [-n LIMIT] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER\n  --since SINCE\n  -n LIMIT, --limit LIMIT\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms firmware history [-h] [--cp CHARGER] [--since SINCE]\n                                  [-n LIMIT] [-j]\n"
+ },
+ "firmware status": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms firmware status [-h] [--cp CHARGER] [--since SINCE] [-j]\n\noptions:\n  -h, --help     show this help message and exit\n  --cp CHARGER\n  --since SINCE\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms firmware status [-h] [--cp CHARGER] [--since SINCE] [-j]\n"
+ },
+ "firmware update": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "location",
+    "flags": [
+     "--location"
+    ],
+    "help": "Charger-reachable firmware URL",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "retries",
+    "flags": [
+     "--retries"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "retry_interval",
+    "flags": [
+     "--retry-interval"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "confirm",
+    "flags": [
+     "--confirm"
+    ],
+    "help": "Acknowledge potential service disruption",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms firmware update [-h] --location LOCATION [--cp CHARGER]\n                                 [--retries RETRIES]\n                                 [--retry-interval RETRY_INTERVAL] [--confirm]\n                                 [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --location LOCATION   Charger-reachable firmware URL\n  --cp CHARGER\n  --retries RETRIES\n  --retry-interval RETRY_INTERVAL\n  --confirm             Acknowledge potential service disruption\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms firmware update [-h] --location LOCATION [--cp CHARGER]\n                                 [--retries RETRIES]\n                                 [--retry-interval RETRY_INTERVAL] [--confirm]\n                                 [-j]\n"
+ },
+ "help": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "init",
+     "serve",
+     "start",
+     "reset",
+     "close-idle-session",
+     "trigger",
+     "avail",
+     "availability",
+     "unlock",
+     "capabilities",
+     "reconcile",
+     "inspect",
+     "cp",
+     "cps",
+     "reserve",
+     "data",
+     "data-transfer",
+     "firmware",
+     "diagnose",
+     "config",
+     "profile",
+     "energy",
+     "export",
+     "rfid",
+     "tls",
+     "auth",
+     "report",
+     "rating",
+     "transaction-soc",
+     "status",
+     "events",
+     "faults",
+     "alerts",
+     "explain",
+     "txn"
+    ],
+    "default": null,
+    "dest": "topic",
+    "flags": [],
+    "help": null,
+    "nargs": "?",
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms help [-h]\n                      [{init,serve,start,reset,close-idle-session,trigger,avail,availability,unlock,capabilities,reconcile,inspect,cp,cps,reserve,data,data-transfer,firmware,diagnose,config,profile,energy,export,rfid,tls,auth,report,rating,transaction-soc,status,events,faults,alerts,explain,txn}]\n\npositional arguments:\n  {init,serve,start,reset,close-idle-session,trigger,avail,availability,unlock,capabilities,reconcile,inspect,cp,cps,reserve,data,data-transfer,firmware,diagnose,config,profile,energy,export,rfid,tls,auth,report,rating,transaction-soc,status,events,faults,alerts,explain,txn}\n\noptions:\n  -h, --help            show this help message and exit\n",
+  "support": "help",
+  "usage": "usage: ocpp-csms help [-h]\n                      [{init,serve,start,reset,close-idle-session,trigger,avail,availability,unlock,capabilities,reconcile,inspect,cp,cps,reserve,data,data-transfer,firmware,diagnose,config,profile,energy,export,rfid,tls,auth,report,rating,transaction-soc,status,events,faults,alerts,explain,txn}]\n"
+ },
+ "init": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms init [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms init [-h]\n"
+ },
+ "inspect": {
+  "exclusive": [
+   [
+    "offline",
+    "deep"
+   ]
+  ],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "all",
+    "flags": [
+     "--all"
+    ],
+    "help": "Inspect all known charge points",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "offline",
+    "flags": [
+     "--offline"
+    ],
+    "help": "Use stored evidence only; send no OCPP commands",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "deep",
+    "flags": [
+     "--deep"
+    ],
+    "help": "Also query local list version and composite schedule",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 8.0,
+    "dest": "timeout",
+    "flags": [
+     "--timeout"
+    ],
+    "help": "Timeout per live query in seconds (default: 8)",
+    "nargs": null,
+    "required": false,
+    "type": "float"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print JSON output",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms inspect [-h] [--cp CHARGER] [--all] [--offline | --deep]\n                         [--timeout TIMEOUT] [-j]\n\noptions:\n  -h, --help         show this help message and exit\n  --cp CHARGER       Charge point ID\n  --all              Inspect all known charge points\n  --offline          Use stored evidence only; send no OCPP commands\n  --deep             Also query local list version and composite schedule\n  --timeout TIMEOUT  Timeout per live query in seconds (default: 8)\n  -j, --json         Print JSON output\n",
+  "support": "offline",
+  "usage": "usage: ocpp-csms inspect [-h] [--cp CHARGER] [--all] [--offline | --deep]\n                         [--timeout TIMEOUT] [-j]\n"
+ },
+ "profile": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "templates",
+     "supported",
+     "help",
+     "send",
+     "composite",
+     "clear"
+    ],
+    "default": null,
+    "dest": "profile_command",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms profile [-h]\n                         {templates,supported,help,send,composite,clear} ...\n\npositional arguments:\n  {templates,supported,help,send,composite,clear}\n    templates           List built-in profile templates\n    supported           Show charger-advertised Smart Charging capabilities\n    help                Explain a built-in profile template\n    send                Send a built-in profile template to the charger\n    composite           Show the charger's effective composite schedule\n    clear               Clear Smart Charging profiles from the charger\n\noptions:\n  -h, --help            show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms profile [-h]\n                         {templates,supported,help,send,composite,clear} ...\n"
+ },
+ "profile clear": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID when more than one charger is connected",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "force",
+    "flags": [
+     "--force"
+    ],
+    "help": "DANGEROUS: bypass only the SmartCharging feature advertisement check; may hang the charger",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "profile_id",
+    "flags": [
+     "--id"
+    ],
+    "help": "Clear one chargingProfileId",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Filter by connector ID",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "ChargePointMaxProfile",
+     "TxDefaultProfile",
+     "TxProfile"
+    ],
+    "default": null,
+    "dest": "purpose",
+    "flags": [
+     "--purpose"
+    ],
+    "help": "Filter by charging profile purpose",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "stack_level",
+    "flags": [
+     "--stack-level"
+    ],
+    "help": "Filter by stack level",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms profile clear [-h] [--cp CHARGER] [--force] [--id PROFILE_ID]\n                               [-c CONNECTOR]\n                               [--purpose {ChargePointMaxProfile,TxDefaultProfile,TxProfile}]\n                               [--stack-level STACK_LEVEL]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Explicit charge point ID when more than one charger is\n                        connected\n  --force               DANGEROUS: bypass only the SmartCharging feature\n                        advertisement check; may hang the charger\n  --id PROFILE_ID       Clear one chargingProfileId\n  -c CONNECTOR, --connector CONNECTOR\n                        Filter by connector ID\n  --purpose {ChargePointMaxProfile,TxDefaultProfile,TxProfile}\n                        Filter by charging profile purpose\n  --stack-level STACK_LEVEL\n                        Filter by stack level\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms profile clear [-h] [--cp CHARGER] [--force] [--id PROFILE_ID]\n                               [-c CONNECTOR]\n                               [--purpose {ChargePointMaxProfile,TxDefaultProfile,TxProfile}]\n                               [--stack-level STACK_LEVEL]\n"
+ },
+ "profile composite": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID when more than one charger is connected",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 0,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Connector ID (default: %(default)s)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 3600,
+    "dest": "duration",
+    "flags": [
+     "--duration"
+    ],
+    "help": "Schedule duration in seconds (default: %(default)s)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "force",
+    "flags": [
+     "--force"
+    ],
+    "help": "DANGEROUS: bypass only the SmartCharging feature advertisement check; may hang the charger",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print the OCPP response as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "local_time",
+    "flags": [
+     "-L",
+     "--local-time"
+    ],
+    "help": "Display schedule timestamps in the CSMS host local timezone",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms profile composite [-h] [--cp CHARGER] [-c CONNECTOR]\n                                   [--duration DURATION] [--force] [-j] [-L]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Explicit charge point ID when more than one charger is\n                        connected\n  -c CONNECTOR, --connector CONNECTOR\n                        Connector ID (default: 0)\n  --duration DURATION   Schedule duration in seconds (default: 3600)\n  --force               DANGEROUS: bypass only the SmartCharging feature\n                        advertisement check; may hang the charger\n  -j, --json            Print the OCPP response as JSON\n  -L, --local-time      Display schedule timestamps in the CSMS host local\n                        timezone\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms profile composite [-h] [--cp CHARGER] [-c CONNECTOR]\n                                   [--duration DURATION] [--force] [-j] [-L]\n"
+ },
+ "profile help": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "template",
+    "flags": [],
+    "help": "Built-in profile template name",
+    "nargs": null,
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms profile help [-h] template\n\npositional arguments:\n  template    Built-in profile template name\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms profile help [-h] template\n"
+ },
+ "profile send": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "template",
+    "flags": [],
+    "help": "Built-in profile template name",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID when more than one charger is connected",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "watts",
+    "flags": [
+     "--watts"
+    ],
+    "help": "Maximum charging power in watts",
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "force",
+    "flags": [
+     "--force"
+    ],
+    "help": "DANGEROUS: bypass only the SmartCharging feature advertisement check; may hang the charger",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "start",
+    "flags": [
+     "--start"
+    ],
+    "help": "Absolute profile start as ISO-8601 datetime with timezone (default: 2000-01-01T00:00:00Z)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms profile send [-h] [--cp CHARGER] --watts WATTS [--force]\n                              [--start START]\n                              template\n\npositional arguments:\n  template       Built-in profile template name\n\noptions:\n  -h, --help     show this help message and exit\n  --cp CHARGER   Explicit charge point ID when more than one charger is\n                 connected\n  --watts WATTS  Maximum charging power in watts\n  --force        DANGEROUS: bypass only the SmartCharging feature\n                 advertisement check; may hang the charger\n  --start START  Absolute profile start as ISO-8601 datetime with timezone\n                 (default: 2000-01-01T00:00:00Z)\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms profile send [-h] [--cp CHARGER] --watts WATTS [--force]\n                              [--start START]\n                              template\n"
+ },
+ "profile supported": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID when more than one charger is connected",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print the normalized capability report as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms profile supported [-h] [--cp CHARGER] [-j]\n\noptions:\n  -h, --help    show this help message and exit\n  --cp CHARGER  Explicit charge point ID when more than one charger is\n                connected\n  -j, --json    Print the normalized capability report as JSON\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms profile supported [-h] [--cp CHARGER] [-j]\n"
+ },
+ "profile templates": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms profile templates [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms profile templates [-h]\n"
+ },
+ "rating": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "set",
+     "clear",
+     "show",
+     "list"
+    ],
+    "default": null,
+    "dest": "rating_action",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rating [-h] {set,clear,show,list} ...\n\npositional arguments:\n  {set,clear,show,list}\n\noptions:\n  -h, --help            show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rating [-h] {set,clear,show,list} ...\n"
+ },
+ "rating clear": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cp",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional if exactly one known)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "--connector"
+    ],
+    "help": "Connector ID or 'all'; omit for charger default",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": "Output JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rating clear [-h] [--cp CP] [--connector CONNECTOR] [--json]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CP               Charge point ID (optional if exactly one known)\n  --connector CONNECTOR\n                        Connector ID or 'all'; omit for charger default\n  --json                Output JSON\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rating clear [-h] [--cp CP] [--connector CONNECTOR] [--json]\n"
+ },
+ "rating list": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": "Output JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rating list [-h] [--json]\n\noptions:\n  -h, --help  show this help message and exit\n  --json      Output JSON\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rating list [-h] [--json]\n"
+ },
+ "rating set": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cp",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional if exactly one known)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "--connector"
+    ],
+    "help": "Connector ID or 'all'; omit for charger default",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "power_kw",
+    "flags": [
+     "--power-kw"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": "float"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": "Output JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rating set [-h] [--cp CP] [--connector CONNECTOR] --power-kw\n                            POWER_KW [--json]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CP               Charge point ID (optional if exactly one known)\n  --connector CONNECTOR\n                        Connector ID or 'all'; omit for charger default\n  --power-kw POWER_KW\n  --json                Output JSON\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rating set [-h] [--cp CP] [--connector CONNECTOR] --power-kw\n                            POWER_KW [--json]\n"
+ },
+ "rating show": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cp",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional if exactly one known)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "--connector"
+    ],
+    "help": "Connector ID or 'all'; omit for charger default",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "--json"
+    ],
+    "help": "Output JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rating show [-h] [--cp CP] [--connector CONNECTOR] [--json]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CP               Charge point ID (optional if exactly one known)\n  --connector CONNECTOR\n                        Connector ID or 'all'; omit for charger default\n  --json                Output JSON\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rating show [-h] [--cp CP] [--connector CONNECTOR] [--json]\n"
+ },
+ "reconcile": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter to charge point",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print JSON output",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Filter to physical connector",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms reconcile [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter to charge point\n  -j, --json            Print JSON output\n  -c CONNECTOR, --connector CONNECTOR\n                        Filter to physical connector\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms reconcile [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n"
+ },
+ "report": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": "1d",
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "Period start (default: 1d)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "Period end (default: now)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cp",
+    "flags": [
+     "--cp",
+     "--charger"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "legacy",
+     "start",
+     "completion",
+     "activity"
+    ],
+    "default": "legacy",
+    "dest": "selection",
+    "flags": [
+     "--selection"
+    ],
+    "help": "Transaction selector (default: legacy; explicit modes use UTC [since, until))",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms report [-h] [--since SINCE] [--until UNTIL] [--cp CP]\n                        [--selection {legacy,start,completion,activity}] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --since SINCE         Period start (default: 1d)\n  --until UNTIL         Period end (default: now)\n  --cp CP, --charger CP\n  --selection {legacy,start,completion,activity}\n                        Transaction selector (default: legacy; explicit modes\n                        use UTC [since, until))\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms report [-h] [--since SINCE] [--until UNTIL] [--cp CP]\n                        [--selection {legacy,start,completion,activity}] [-j]\n"
+ },
+ "reserve": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter recorded reservations by charge point",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "all",
+    "flags": [
+     "--all"
+    ],
+    "help": "Include historical reservations",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "Requests since timestamp (ISO-8601 or relative)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print JSON output",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "create",
+     "cancel"
+    ],
+    "default": null,
+    "dest": "reservation_action",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms reserve [-h] [--cp CHARGER] [--all] [--since SINCE] [-j]\n                         {create,cancel} ...\n\npositional arguments:\n  {create,cancel}\n    create         Send OCPP ReserveNow\n    cancel         Send OCPP CancelReservation\n\noptions:\n  -h, --help       show this help message and exit\n  --cp CHARGER     Filter recorded reservations by charge point\n  --all            Include historical reservations\n  --since SINCE    Requests since timestamp (ISO-8601 or relative)\n  -j, --json       Print JSON output\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms reserve [-h] [--cp CHARGER] [--all] [--since SINCE] [-j]\n                         {create,cancel} ...\n"
+ },
+ "reserve cancel": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "reservation_id",
+    "flags": [],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print JSON output",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms reserve cancel [-h] [--cp CHARGER] [-j] reservation_id\n\npositional arguments:\n  reservation_id\n\noptions:\n  -h, --help      show this help message and exit\n  --cp CHARGER\n  -j, --json      Print JSON output\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms reserve cancel [-h] [--cp CHARGER] [-j] reservation_id\n"
+ },
+ "reserve create": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Connector ID (0 = any connector)",
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "rfid",
+    "flags": [
+     "--rfid"
+    ],
+    "help": "RFID / OCPP idTag",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "Reservation expiry (ISO-8601 with timezone, or relative e.g. 1h)",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "reservation_id",
+    "flags": [
+     "--id",
+     "--reservation-id"
+    ],
+    "help": "Unique OCPP reservation ID",
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "parent_id_tag",
+    "flags": [
+     "--parent-rfid"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print JSON output",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms reserve create [-h] [--cp CHARGER] -c CONNECTOR --rfid RFID\n                                --until UNTIL --id RESERVATION_ID\n                                [--parent-rfid PARENT_ID_TAG] [-j]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER\n  -c CONNECTOR, --connector CONNECTOR\n                        Connector ID (0 = any connector)\n  --rfid RFID           RFID / OCPP idTag\n  --until UNTIL         Reservation expiry (ISO-8601 with timezone, or\n                        relative e.g. 1h)\n  --id RESERVATION_ID, --reservation-id RESERVATION_ID\n                        Unique OCPP reservation ID\n  --parent-rfid PARENT_ID_TAG\n  -j, --json            Print JSON output\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms reserve create [-h] [--cp CHARGER] -c CONNECTOR --rfid RFID\n                                --until UNTIL --id RESERVATION_ID\n                                [--parent-rfid PARENT_ID_TAG] [-j]\n"
+ },
+ "reset": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional with one connection)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "hard",
+    "flags": [
+     "--hard"
+    ],
+    "help": "Request a Hard reset instead of Soft",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms reset [-h] [--cp CHARGER_OPTION] [--hard]\n\noptions:\n  -h, --help           show this help message and exit\n  --cp CHARGER_OPTION  Charge point ID (optional with one connection)\n  --hard               Request a Hard reset instead of Soft\n",
+  "support": "simulation only",
+  "usage": "usage: ocpp-csms reset [-h] [--cp CHARGER_OPTION] [--hard]\n"
+ },
+ "rfid": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "edit",
+     "report",
+     "export",
+     "version",
+     "clear",
+     "cache"
+    ],
+    "default": null,
+    "dest": "rfid_command",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid [-h] {edit,report,export,version,clear,cache} ...\n\npositional arguments:\n  {edit,report,export,version,clear,cache}\n    edit                Open rfid.csv in $VISUAL, $EDITOR, or nano\n    report              Report RFID transactions and energy, summarized when\n                        no tag is given\n    export              Send enabled rfid.csv entries to the charger's local\n                        authorization list\n    version             Read the charger's local authorization list version\n    clear               Clear the charger's local authorization list\n    cache               Manage the charger's authorization cache (not its\n                        local RFID list)\n\noptions:\n  -h, --help            show this help message and exit\n\nUse ocpp-csms rfid edit to open ~/ocpp-csms-data/rfid.csv (default\nlocation). If --data-dir is set, edit <data-dir>/rfid.csv instead. Columns:\nrfid,name,enabled. Without the file, all RFID tags are accepted.\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid [-h] {edit,report,export,version,clear,cache} ...\n"
+ },
+ "rfid cache": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "clear"
+    ],
+    "default": null,
+    "dest": "cache_command",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid cache [-h] {clear} ...\n\npositional arguments:\n  {clear}\n    clear     Request OCPP ClearCache without changing the local list\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid cache [-h] {clear} ...\n"
+ },
+ "rfid cache clear": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid cache clear [-h] [--cp CHARGER_OPTION]\n\noptions:\n  -h, --help           show this help message and exit\n  --cp CHARGER_OPTION  Explicit charge point ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid cache clear [-h] [--cp CHARGER_OPTION]\n"
+ },
+ "rfid clear": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid clear [-h] [--cp CHARGER_OPTION]\n\noptions:\n  -h, --help           show this help message and exit\n  --cp CHARGER_OPTION  Explicit charge point ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid clear [-h] [--cp CHARGER_OPTION]\n"
+ },
+ "rfid edit": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid edit [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid edit [-h]\n"
+ },
+ "rfid export": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid export [-h] [--cp CHARGER_OPTION]\n\noptions:\n  -h, --help           show this help message and exit\n  --cp CHARGER_OPTION  Explicit charge point ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid export [-h] [--cp CHARGER_OPTION]\n"
+ },
+ "rfid report": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "tag",
+    "flags": [],
+    "help": "OCPP RFID/idTag for detailed reporting",
+    "nargs": "?",
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid report [-h] [tag]\n\npositional arguments:\n  tag         OCPP RFID/idTag for detailed reporting\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid report [-h] [tag]\n"
+ },
+ "rfid version": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Explicit charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms rfid version [-h] [--cp CHARGER_OPTION]\n\noptions:\n  -h, --help           show this help message and exit\n  --cp CHARGER_OPTION  Explicit charge point ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms rfid version [-h] [--cp CHARGER_OPTION]\n"
+ },
+ "serve": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": "0.0.0.0",
+    "dest": "host",
+    "flags": [
+     "--host"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 9000,
+    "dest": "port",
+    "flags": [
+     "--port"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": "INFO",
+    "dest": "log_level",
+    "flags": [
+     "--log-level"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms serve [-h] [--host HOST] [--port PORT]\n                       [--log-level LOG_LEVEL]\n\noptions:\n  -h, --help            show this help message and exit\n  --host HOST\n  --port PORT\n  --log-level LOG_LEVEL\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms serve [-h] [--host HOST] [--port PORT]\n                       [--log-level LOG_LEVEL]\n"
+ },
+ "start": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional with one connection)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "--connector"
+    ],
+    "help": "Target connector ID; omit to let the charger choose",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "id_tag",
+    "flags": [
+     "--id-tag"
+    ],
+    "help": "RFID/idTag (default: AUTO)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms start [-h] [--cp CHARGER_OPTION] [--connector CONNECTOR]\n                       [--id-tag ID_TAG]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER_OPTION   Charge point ID (optional with one connection)\n  --connector CONNECTOR\n                        Target connector ID; omit to let the charger choose\n  --id-tag ID_TAG       RFID/idTag (default: AUTO)\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms start [-h] [--cp CHARGER_OPTION] [--connector CONNECTOR]\n                       [--id-tag ID_TAG]\n"
+ },
+ "status": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "charging",
+    "flags": [
+     "--charging"
+    ],
+    "help": "Show only charging chargers",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print the stable machine-readable status contract",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms status [-h] [--cp CHARGER] [--charging] [-j]\n\noptions:\n  -h, --help    show this help message and exit\n  --cp CHARGER  Filter by charge point ID\n  --charging    Show only charging chargers\n  -j, --json    Print the stable machine-readable status contract\n",
+  "support": "snapshot",
+  "usage": "usage: ocpp-csms status [-h] [--cp CHARGER] [--charging] [-j]\n"
+ },
+ "tls": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": "/etc/ocpp-csms/tls.json",
+    "dest": "config_path",
+    "flags": [
+     "--config-path"
+    ],
+    "help": "==SUPPRESS==",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_SubParsersAction",
+    "choices": [
+     "config",
+     "status",
+     "check",
+     "enable",
+     "reload",
+     "disable"
+    ],
+    "default": null,
+    "dest": "tls_command",
+    "flags": [],
+    "help": null,
+    "nargs": "A...",
+    "required": true,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms tls [-h] {config,status,check,enable,reload,disable} ...\n\npositional arguments:\n  {config,status,check,enable,reload,disable}\n    config              Register TLS certificate and key paths\n    status              Show persistent TLS configuration\n    check               Check certificate and key readiness\n    enable              Enable live TLS listener\n    reload              Reload live TLS listener\n    disable             Disable live TLS listener\n\noptions:\n  -h, --help            show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms tls [-h] {config,status,check,enable,reload,disable} ...\n"
+ },
+ "tls check": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 9000,
+    "dest": "ws_port",
+    "flags": [
+     "--ws-port"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms tls check [-h] [--ws-port WS_PORT]\n\noptions:\n  -h, --help         show this help message and exit\n  --ws-port WS_PORT\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms tls check [-h] [--ws-port WS_PORT]\n"
+ },
+ "tls config": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cert",
+    "flags": [
+     "--cert"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "key",
+    "flags": [
+     "--key"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "hostname",
+    "flags": [
+     "--hostname"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 9443,
+    "dest": "port",
+    "flags": [
+     "--port"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms tls config [-h] --cert CERT --key KEY --hostname HOSTNAME\n                            [--port PORT]\n\noptions:\n  -h, --help           show this help message and exit\n  --cert CERT\n  --key KEY\n  --hostname HOSTNAME\n  --port PORT\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms tls config [-h] --cert CERT --key KEY --hostname HOSTNAME\n                            [--port PORT]\n"
+ },
+ "tls disable": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms tls disable [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms tls disable [-h]\n"
+ },
+ "tls enable": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms tls enable [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms tls enable [-h]\n"
+ },
+ "tls reload": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms tls reload [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms tls reload [-h]\n"
+ },
+ "tls status": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms tls status [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms tls status [-h]\n"
+ },
+ "transaction-soc": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "cp",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Exact charge point identity",
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "transaction",
+    "flags": [
+     "--transaction"
+    ],
+    "help": "Positive transaction ID",
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms transaction-soc [-h] --cp CP --transaction TRANSACTION\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CP               Exact charge point identity\n  --transaction TRANSACTION\n                        Positive transaction ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms transaction-soc [-h] --cp CP --transaction TRANSACTION\n"
+ },
+ "trigger": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional with one connection)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print OCPP response as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": [
+     "boot",
+     "heartbeat",
+     "status",
+     "meter",
+     "diagnostics",
+     "firmware"
+    ],
+    "default": null,
+    "dest": "message",
+    "flags": [],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Physical connector for status/meter triggers",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms trigger [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n                         {boot,heartbeat,status,meter,diagnostics,firmware}\n\npositional arguments:\n  {boot,heartbeat,status,meter,diagnostics,firmware}\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Charge point ID (optional with one connection)\n  -j, --json            Print OCPP response as JSON\n  -c CONNECTOR, --connector CONNECTOR\n                        Physical connector for status/meter triggers\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms trigger [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n                         {boot,heartbeat,status,meter,diagnostics,firmware}\n"
+ },
+ "txn": {
+  "exclusive": [
+   [
+    "active",
+    "last"
+   ],
+   [
+    "limit",
+    "no_limit"
+   ]
+  ],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "transaction_id",
+    "flags": [],
+    "help": "Transaction ID for detailed inspection",
+    "nargs": "?",
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "active",
+    "flags": [
+     "--active"
+    ],
+    "help": "Show only active transactions",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "last",
+    "flags": [
+     "--last"
+    ],
+    "help": "Show the most recent transaction, including active",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Filter by charge point ID",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Filter by connector ID",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "id_tag",
+    "flags": [
+     "--rfid"
+    ],
+    "help": "Filter by OCPP idTag",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "since",
+    "flags": [
+     "--since"
+    ],
+    "help": "Lower timestamp bound (ISO-8601 or relative, e.g. 7D)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "until",
+    "flags": [
+     "--until"
+    ],
+    "help": "Upper timestamp bound (ISO-8601 or relative, e.g. 2H)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "between",
+    "flags": [
+     "--between"
+    ],
+    "help": "Activity between two ISO-8601 or relative times",
+    "nargs": 2,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "at",
+    "flags": [
+     "--at"
+    ],
+    "help": "Activity on the UTC day containing this ISO-8601 or relative time",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "today",
+    "flags": [
+     "--today"
+    ],
+    "help": "Activity during the current UTC day",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "receive_time",
+    "flags": [
+     "-T",
+     "--receive-time"
+    ],
+    "help": "Use CSMS receive time for display, filtering, and ordering",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "local_time",
+    "flags": [
+     "-L",
+     "--local-time"
+    ],
+    "help": "Display timestamps in the CSMS host local timezone",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "limit",
+    "flags": [
+     "-n",
+     "--limit"
+    ],
+    "help": "Maximum transactions to print (default: 20)",
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "no_limit",
+    "flags": [
+     "-N",
+     "--no-limit"
+    ],
+    "help": "Show all matching transactions without the default 20-transaction cap",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "events",
+    "flags": [
+     "--events"
+    ],
+    "help": "Show OCPP timeline for a transaction ID",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print the stable machine-readable transaction contract",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms txn [-h] [--active | --last] [--cp CHARGER] [-c CONNECTOR]\n                     [--rfid ID_TAG] [--since SINCE] [--until UNTIL]\n                     [--between START END] [--at AT] [--today] [-T] [-L]\n                     [-n LIMIT | -N] [--events] [-j]\n                     [transaction_id]\n\npositional arguments:\n  transaction_id        Transaction ID for detailed inspection\n\noptions:\n  -h, --help            show this help message and exit\n  --active              Show only active transactions\n  --last                Show the most recent transaction, including active\n  --cp CHARGER          Filter by charge point ID\n  -c CONNECTOR, --connector CONNECTOR\n                        Filter by connector ID\n  --rfid ID_TAG         Filter by OCPP idTag\n  --since SINCE         Lower timestamp bound (ISO-8601 or relative, e.g. 7D)\n  --until UNTIL         Upper timestamp bound (ISO-8601 or relative, e.g. 2H)\n  --between START END   Activity between two ISO-8601 or relative times\n  --at AT               Activity on the UTC day containing this ISO-8601 or\n                        relative time\n  --today               Activity during the current UTC day\n  -T, --receive-time    Use CSMS receive time for display, filtering, and\n                        ordering\n  -L, --local-time      Display timestamps in the CSMS host local timezone\n  -n LIMIT, --limit LIMIT\n                        Maximum transactions to print (default: 20)\n  -N, --no-limit        Show all matching transactions without the default\n                        20-transaction cap\n  --events              Show OCPP timeline for a transaction ID\n  -j, --json            Print the stable machine-readable transaction contract\n\nOperations: txn start, txn stop ID, txn explain ID. Use txn OP --help for\ndetails.\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms txn [-h] [--active | --last] [--cp CHARGER] [-c CONNECTOR]\n                     [--rfid ID_TAG] [--since SINCE] [--until UNTIL]\n                     [--between START END] [--at AT] [--today] [-T] [-L]\n                     [-n LIMIT | -N] [--events] [-j]\n                     [transaction_id]\n"
+ },
+ "txn explain": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "transaction_id",
+    "flags": [],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": 0,
+    "dest": "context",
+    "flags": [
+     "--context"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "verbose",
+    "flags": [
+     "--verbose"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": null,
+    "nargs": 0,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms txn explain [-h] [--context CONTEXT] [--verbose] [-j]\n                             transaction_id\n\npositional arguments:\n  transaction_id\n\noptions:\n  -h, --help         show this help message and exit\n  --context CONTEXT\n  --verbose\n  -j, --json\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms txn explain [-h] [--context CONTEXT] [--verbose] [-j]\n                             transaction_id\n"
+ },
+ "txn start": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "id_tag",
+    "flags": [
+     "--rfid"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms txn start [-h] [--cp CHARGER_OPTION] [-c CONNECTOR]\n                           [--rfid ID_TAG]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER_OPTION\n  -c CONNECTOR, --connector CONNECTOR\n  --rfid ID_TAG\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms txn start [-h] [--cp CHARGER_OPTION] [-c CONNECTOR]\n                           [--rfid ID_TAG]\n"
+ },
+ "txn stop": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "transaction_id",
+    "flags": [],
+    "help": null,
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger_option",
+    "flags": [
+     "--cp"
+    ],
+    "help": null,
+    "nargs": null,
+    "required": false,
+    "type": null
+   }
+  ],
+  "help": "usage: ocpp-csms txn stop [-h] [--cp CHARGER_OPTION] transaction_id\n\npositional arguments:\n  transaction_id\n\noptions:\n  -h, --help           show this help message and exit\n  --cp CHARGER_OPTION\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms txn stop [-h] [--cp CHARGER_OPTION] transaction_id\n"
+ },
+ "unlock": {
+  "exclusive": [],
+  "fields": [
+   {
+    "action": "_HelpAction",
+    "choices": null,
+    "default": "==SUPPRESS==",
+    "dest": "help",
+    "flags": [
+     "-h",
+     "--help"
+    ],
+    "help": "show this help message and exit",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "charger",
+    "flags": [
+     "--cp"
+    ],
+    "help": "Charge point ID (optional with one connection)",
+    "nargs": null,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreTrueAction",
+    "choices": null,
+    "default": false,
+    "dest": "json",
+    "flags": [
+     "-j",
+     "--json"
+    ],
+    "help": "Print OCPP response as JSON",
+    "nargs": 0,
+    "required": false,
+    "type": null
+   },
+   {
+    "action": "_StoreAction",
+    "choices": null,
+    "default": null,
+    "dest": "connector",
+    "flags": [
+     "-c",
+     "--connector"
+    ],
+    "help": "Physical connector ID",
+    "nargs": null,
+    "required": true,
+    "type": "int"
+   }
+  ],
+  "help": "usage: ocpp-csms unlock [-h] [--cp CHARGER] [-j] -c CONNECTOR\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Charge point ID (optional with one connection)\n  -j, --json            Print OCPP response as JSON\n  -c CONNECTOR, --connector CONNECTOR\n                        Physical connector ID\n",
+  "support": "help only",
+  "usage": "usage: ocpp-csms unlock [-h] [--cp CHARGER] [-j] -c CONNECTOR\n"
+ }
+}

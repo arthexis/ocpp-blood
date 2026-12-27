@@ -1,0 +1,36 @@
+name: Offline CLI
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  parity:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Compare isolated entry points on Bookworm
+        run: |
+          docker run --rm -v "$PWD:/src:ro" debian@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c bash -euc '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends python3-venv curl ca-certificates >/dev/null
+            uname -m
+            cp -r /src/cli /src/server /tmp/
+            cd /tmp/cli
+            curl -fsSL --retry 3 https://codeload.github.com/arthexis/ocpp-csms/tar.gz/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d -o ref.tgz
+            echo "33e62e125b4b8d71c88599255fd61541a787e12874f20407441477c97598aa8f  ref.tgz" | sha256sum -c -
+            mkdir ref
+            tar xzf ref.tgz --strip-components=1 -C ref
+            python3 -m venv v
+            v/bin/pip install -q --require-hashes -r /src/requirements.txt
+            v/bin/pip install -q --no-deps ./ref
+            mv matrix.json committed.json
+            v/bin/python inventory.py
+            v/bin/python compare.py
+            mv committed.json matrix.json
+            v/bin/python test.py
+          '
