@@ -28,6 +28,8 @@ def run(exe, args, code=0):
 
 def normalize(out):
     obj = json.loads(out)
+    if isinstance(obj, list):
+        return obj
     data = obj.get("data", {})
     if "cursor" in data:
         assert data.pop("source_id") and data.pop("exported_at")
@@ -131,6 +133,71 @@ with tempfile.TemporaryDirectory() as work:
                  "events --tx -1", "events --detail -j"):
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
     run(blood, "close-idle-session --cp SIM --session-id " + "a" * 32, 2)
+    for args in ("events --since 2000-01-01 -j", "events --until 2000-01-01 -j",
+                 "events --limit 1d -j", "events --limit 2h --until 2000-01-01 -j",
+                 "events --raw -j", "txn --active -j", "txn", "reconcile -j"):
+        compare(args)
+
+    def mirror(action, tx, payload):
+        n, at = source.execute("SELECT id,received_at FROM events ORDER BY id DESC LIMIT 1").fetchone()
+        db.execute("INSERT INTO events VALUES(?,?,'SIM','session',?,?,?,?, '[]')",
+                   (n, at, action, str(n), tx, json.dumps(payload)))
+        return at
+
+    for connector in (3, 4):
+        when = f"2026-01-0{connector}T12:00:00Z"
+        tx = store.commit_start("SIM", dict(connector_id=connector, id_tag="SYNTH",
+                                            meter_start=1500, timestamp=when))
+        at = mirror("StartTransaction", tx, dict(connectorId=connector, idTag="SYNTH",
+                                                meterStart=1500, timestamp=when))
+        db.execute("""INSERT INTO transactions(transaction_id, charger_id, start_identity,
+            connector_id,id_tag,meter_start,started_at,start_received_at,state,last_activity_at)
+            VALUES(?,'SIM',?,?,'SYNTH',1500,?,?,'open',?)""", (tx, str(tx), connector, when, at, at))
+        db.commit()
+    for args in ("txn --active -j", "txn --active", "txn --last -j", "txn -c 3 -j",
+                 "txn --between 2026-01-01 2026-01-04 -j", "txn --at 2026-01-04 -j",
+                 "txn -T -j", "txn --today -j", "txn --since 1d -j", "txn -n 1 -j",
+                 f"txn {tx} -j", "txn 99999 -j", "txn --cp none -j", "status -j",
+                 "reconcile -j", "reconcile -c 4", "inspect --offline -j", "events --raw -j"):
+        compare(args)
+    stop = "2026-01-04T12:10:00Z"
+    store.commit_transaction_evidence("SIM", "StopTransaction",
+                                      dict(transaction_id=tx, meter_stop=2540, timestamp=stop))
+    at = mirror("StopTransaction", tx, dict(transactionId=tx, meterStop=2540, timestamp=stop))
+    db.execute("""UPDATE transactions SET meter_stop=2540,stopped_at=?,stop_received_at=?,
+                  state='stopped',last_activity_at=? WHERE transaction_id=?""", (stop, at, at, tx))
+    db.commit()
+    for args in ("txn", "txn -j", "txn --active -j", "status --charging -j",
+                 "reconcile -j", "inspect --offline -j", "events --raw -j"):
+        compare(args)
+    # An open ledger row is not evidence of present charging.
+    clear = dict(status="Available", timestamp="2026-01-05T12:00:00Z")
+    append("StatusNotification", dict(clear, connector_id=1, error_code="NoError"),
+           dict(clear, connectorId=1, errorCode="NoError"))
+    compare("status --charging -j")
+    assert not json.loads(run(blood, "status --charging -j"))["data"]["chargers"]
+    open_id, = [item["id"] for item in json.loads(run(blood, "txn --active -j"))["data"]["transactions"]]
+    stamp = "2026-01-06T01:00:00+01:00"
+    samples = [{"value": "20", "measurand": "SoC", "unit": "Percent"}]
+    store.commit_transaction_evidence("SIM", "MeterValues", dict(transaction_id=open_id,
+        connector_id=3, meter_value=[dict(timestamp=stamp, sampled_value=samples)]))
+    received = mirror("MeterValues", open_id, dict(transactionId=open_id, connectorId=3,
+                      meterValue=[dict(timestamp=stamp, sampledValue=samples)]))
+    db.execute("UPDATE transactions SET last_activity_at=? WHERE transaction_id=?", (received, open_id))
+    db.commit()
+    for args in ("txn --last -j", "txn --active -T -j", "txn --at 2026-01-06 -j",
+                 "events --raw -j --tx " + str(open_id), "events --since " + received + " -j"):
+        compare(args)
+    assert json.loads(run(blood, "txn --last -j"))["data"]["transactions"][0]["id"] == open_id
+    run(blood, "txn --active", 2)
+    for args in ("txn --events -j", "txn 1 --active -j", "txn -c -1 -j", "txn -n 0 -j",
+                 "txn --today --since 1d -j", "txn --between 2026-01-02 2026-01-01 -j",
+                 "events --since invalid -j", "events --since 2026-01-02 --until 2026-01-01 -j",
+                 "reconcile -c 0"):
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
+    run(blood, "txn start --cp SIM", 2)
+    run(blood, "txn stop 1", 2)
+    run(blood, "export -j", 2)
     source.close()
     db.close()
     file.chmod(0o644)

@@ -3612,7 +3612,7 @@
    }
   ],
   "help": "usage: ocpp-csms reconcile [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n\noptions:\n  -h, --help            show this help message and exit\n  --cp CHARGER          Filter to charge point\n  -j, --json            Print JSON output\n  -c CONNECTOR, --connector CONNECTOR\n                        Filter to physical connector\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms reconcile [-h] [--cp CHARGER] [-j] [-c CONNECTOR]\n"
  },
  "report": {
@@ -5108,7 +5108,7 @@
    }
   ],
   "help": "usage: ocpp-csms txn [-h] [--active | --last] [--cp CHARGER] [-c CONNECTOR]\n                     [--rfid ID_TAG] [--since SINCE] [--until UNTIL]\n                     [--between START END] [--at AT] [--today] [-T] [-L]\n                     [-n LIMIT | -N] [--events] [-j]\n                     [transaction_id]\n\npositional arguments:\n  transaction_id        Transaction ID for detailed inspection\n\noptions:\n  -h, --help            show this help message and exit\n  --active              Show only active transactions\n  --last                Show the most recent transaction, including active\n  --cp CHARGER          Filter by charge point ID\n  -c CONNECTOR, --connector CONNECTOR\n                        Filter by connector ID\n  --rfid ID_TAG         Filter by OCPP idTag\n  --since SINCE         Lower timestamp bound (ISO-8601 or relative, e.g. 7D)\n  --until UNTIL         Upper timestamp bound (ISO-8601 or relative, e.g. 2H)\n  --between START END   Activity between two ISO-8601 or relative times\n  --at AT               Activity on the UTC day containing this ISO-8601 or\n                        relative time\n  --today               Activity during the current UTC day\n  -T, --receive-time    Use CSMS receive time for display, filtering, and\n                        ordering\n  -L, --local-time      Display timestamps in the CSMS host local timezone\n  -n LIMIT, --limit LIMIT\n                        Maximum transactions to print (default: 20)\n  -N, --no-limit        Show all matching transactions without the default\n                        20-transaction cap\n  --events              Show OCPP timeline for a transaction ID\n  -j, --json            Print the stable machine-readable transaction contract\n\nOperations: txn start, txn stop ID, txn explain ID. Use txn OP --help for\ndetails.\n",
-  "support": "help only",
+  "support": "bounded",
   "usage": "usage: ocpp-csms txn [-h] [--active | --last] [--cp CHARGER] [-c CONNECTOR]\n                     [--rfid ID_TAG] [--since SINCE] [--until UNTIL]\n                     [--between START END] [--at AT] [--today] [-T] [-L]\n                     [-n LIMIT | -N] [--events] [-j]\n                     [transaction_id]\n"
  },
  "txn explain": {
