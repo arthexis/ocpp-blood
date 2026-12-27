@@ -9,3 +9,9 @@ def contract(path):
 
 
 assert contract("committed.json") == contract("matrix.json")
+
+reference = json.loads(Path("matrix.json").read_text())
+pinned = json.loads(Path("committed.json").read_text())
+for key in reference:
+    for field in ("usage", "help"):
+        assert reference[key][field].split() == pinned[key][field].split(), (key, field)

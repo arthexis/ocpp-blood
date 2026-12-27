@@ -578,7 +578,7 @@ def main(argv, *, fixture=None):
     a = parser.parse_args(argv)
     path = a.command or ""
     rest = a.rest
-    if path == "help":
+    if path == "help" and rest not in (["--help"], ["-h"]):
         path = rest.pop(0) if rest else ""
     while rest and (path + " " + rest[0]) in MATRIX:
         path += " " + rest.pop(0)
