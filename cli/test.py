@@ -378,6 +378,8 @@ with tempfile.TemporaryDirectory() as work:
         assert a["data"].pop("source_id") and b["data"].pop("source_id") == db.execute(
             "SELECT source FROM identity").fetchone()[0]
         assert a == b, (a, b)
+    args = "export --limit 2"
+    assert run(classic, args).splitlines()[1:] == run(blood, args).splitlines()[1:]
     args = "export --config-history --limit 2"
     assert run(classic, args).splitlines()[1:] == run(blood, args).splitlines()[1:]
     for extra in ("--limit 0", "--limit 501", "--after -1"):

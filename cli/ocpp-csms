@@ -509,7 +509,7 @@ def page_summary(data, key):
     cursor = data["cursor"]
     print("Source:", data["source_id"])
     print("Records:", len(data[key]))
-    print(f"Cursor: {a.after} -> {cursor['next']}")
+    print(f"Cursor: {cursor['after']} -> {cursor['next']}")
     print("More:", "yes" if cursor["more"] else "no")
 
 
