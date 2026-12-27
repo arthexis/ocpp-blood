@@ -474,6 +474,23 @@ with tempfile.TemporaryDirectory() as work:
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1]
     source.close()
     db.close()
+    # Design gate for a future native reservation projection. Only classic
+    # has direction on events. Synthetic evidence is written after all
+    # comparisons so its extra records cannot affect unrelated queries.
+    def reserve_request(number, year):
+        store.record_ocpp("SIM", "ReserveNow", dict(reservation_id=number,
+            connector_id=1, id_tag="SYNTH", expiry_date=f"{year}-01-01T00:00:00Z"),
+            direction="out")
+    reserve_request(1, 2000)
+    store.record_ocpp("SIM", "ReserveNow", {"status": "Accepted"})
+    reserve_request(2, 2099)
+    reserve_request(3, 2099)
+    store.record_ocpp("SIM", "ReserveNow", {"status": "Accepted"})
+    evidence = json.loads(run(classic, "reserve --all -j"))
+    assert {r["id"]: r["status"] for r in evidence} == {1: "Expired", 2: "Requested", 3: "Requested"}
+    assert all(r["response"] is None for r in evidence if r["id"] != 1)
+    run(blood, "reserve --all -j", 2)
+    run(blood, "reserve 1 -j", 2)
     file.chmod(0o644)
     run(blood, "events -j", 2)
     file.unlink()

@@ -183,3 +183,15 @@ separate from live checks. No controller fallback.
 Tagged rfid report reads only transactions matching one explicit printable
 tag (1 to 20 characters). Totals exclude missing and negative deltas.
 Tests use synthetic identifiers. No policy or cache file is opened.
+
+### Reservation design gate
+
+A future offline projection needs direction, charger, session, OCPP message
+ID, reservation ID, connector, request/response times, expiry and outcome.
+Keep correlation metadata separate from policy. Do not store a raw command
+or credential. Reject unmatched sessions and duplicate IDs. With legacy
+evidence, never guess between outstanding requests. Handle expiry as of a
+declared snapshot clock and distinguish cancellation and use from expiry.
+The fixture checks expired and ambiguous outcomes on classic and refusal
+on Blood v2, whose inbound events cannot establish the originating request.
+No reservation writer or new table is included.
