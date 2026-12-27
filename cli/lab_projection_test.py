@@ -15,6 +15,15 @@ import lab_projection_v1 as p
 
 
 def check():
+    from collections import Counter
+    matrix = json.loads(Path(__file__).with_name("matrix.json").read_text())
+    lab = {k: v["support"] for k, v in matrix.items()}
+    for route in ("reserve", "diagnose list", "diagnose status", "diagnose show", "diagnose receipt"):
+        assert lab[route] == "help only"
+        lab[route] = "simulation only"
+    assert len(lab) == 79
+    counts = Counter(lab.values())
+    assert (counts["simulation only"], counts["help"], counts["help only"]) == (7, 4, 44)
     clock = 1800000000
     v = p.ProjectionV1(lambda: clock)
 
@@ -96,7 +105,12 @@ def check():
              patch.object(cd.central, "exchange", return_value=reply):
             assert read(args) == cd.receipt(root, "lab", "SIM", rid)
         read(args.replace(rid, "c"*32), 2)
-    clock += 60
+    clock += 30
+    put(p.COLLECTOR, (rid, "b"*64, 8), 2)
+    clock += 30
+    read(args, 2)  # fresh Collector, expired submission
+    assert set(v.data) == {p.COLLECTOR}
+    clock += 30
     read(args, 2)
     assert not v.data
     reject(put, p.LOCAL, (), 2)

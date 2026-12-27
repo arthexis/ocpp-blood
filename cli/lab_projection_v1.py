@@ -39,10 +39,13 @@ class ProjectionV1:
         require(type(rows) is tuple and len(rows) <= 100)
         if actor is CONTROLLER:
             ids, messages = set(), set()
-            for number, msg, requested, expiry, response in rows:
+            for row in rows:
+                require(type(row) is tuple and len(row) == 5)
+                number, msg, requested, expiry, response = row
                 require(type(number) is int and number > 0 and number not in ids)
-                require(re.fullmatch("m[0-9]{1,4}", msg) and msg not in messages)
-                require(type(requested) is int and type(expiry) is int and requested <= at)
+                require(type(msg) is str and re.fullmatch("m[0-9]{1,4}", msg) and msg not in messages)
+                require(type(requested) is int and type(expiry) is int and 0 <= requested <= at)
+                require(0 <= expiry <= 253402300799)
                 require(response in (None, "Accepted", "Rejected"))
                 ids.add(number)
                 messages.add(msg)
@@ -50,7 +53,7 @@ class ProjectionV1:
             require(len(rows) == 2 and rows[0] == RID and rows[1] in ("uncertain", "accepted", "rejected"))
         elif actor is COLLECTOR:
             request, digest, size = rows
-            require(request == RID and re.fullmatch("[a-f0-9]{64}", digest))
+            require(request == RID and type(digest) is str and re.fullmatch("[a-f0-9]{64}", digest))
             require(type(size) is int and 0 < size <= 104857600)
         elif actor is POLICY:
             require(rows in (("absent",), ("invalid",), ("enabled",), ("disabled",)))
