@@ -80,7 +80,23 @@ mkdir "$work/reports"
 curl -fsSL --retry 3 "https://codeload.github.com/arthexis/ocpp-reports/tar.gz/$reports" -o "$work/reports.tar.gz"
 tar xzf "$work/reports.tar.gz" -C "$work/reports" --strip-components=1
 PYTHONPATH="$work/ref/src:$work/reports/src" "$py" integration_test.py ./ocpp-server
-PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  "$py" simulation_failure_test.py ./ocpp-server failure-lab
+  PYTHONPATH="$work/ref/src" bash p6-lab.sh rehearsal "$py" "$PWD/simulation.json"
+  "$py" - <<'PY'
+import json, os
+from pathlib import Path
+out = Path("simulation.json")
+r = json.loads(out.read_text())
+assert r["status"] == "passed" and r["recovered_acknowledged_meter"]
+assert 65 <= r["soak"]["continuous_seconds"] and not r["soak"]["endurance_168h"]
+assert len(r["trials"]) == 4 and r["soak"]["chargers"] == 4
+assert out.samefile("simulation.json.run/receipt.json") and not out.stat().st_mode & 0o077
+print("PASS private success receipt and 65 s rehearsal")
+PY
+else
+  PYTHONPATH="$work/ref/src" "$py" simulation.py ./ocpp-server --compare --seconds 12 --output simulation.json
+fi
 PYTHONPATH="$work/ref/src" "$py" shadow_test.py ./ocpp-shadow
 sha256sum replay results.json versions.txt ocpp-codec differential.json OCPP-LICENSE ocpp-server ocpp-shadow simulation.json > SHA256SUMS
 if [[ $arch == arm64 ]]; then

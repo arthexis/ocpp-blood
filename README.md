@@ -272,11 +272,16 @@ service registration, host provisioning or deployment.
 ## P6 · Simulation and endurance
 
 Run from this directory with Linux, Python 3.12 and the pinned requirements.
-Use a dedicated isolated machine with sufficient temporary disk space.
+Use a dedicated isolated machine with persistent local disk space.
 No external endpoints, credentials or real charger data are needed.
 
 ```sh
-python3 simulation.py ./ocpp-server --seconds 604800 --output week.json > progress.jsonl
+# Separate approval and a dedicated disposable host required for a week.
+# Run under a persistent terminal on the host, as a non-root lab account.
+umask 077
+mkdir -m700 /path/to/new-run
+bash p6-lab.sh week /absolute/venv/bin/python /path/to/new-run/week.json \
+  > /path/to/new-run/progress.log 2>&1
 ```
 
 The harness first aborts a connection after an independently verified commit
@@ -287,12 +292,42 @@ five seconds. A missed reply, 15-second traffic gap, disconnect, unexpected
 process exit or final integrity, projection or evidence count failure fails
 the run. Progress records sample RSS, CPU, file descriptors and writes.
 Use a fresh output name. Only a successful uninterrupted week counts.
-CI runs a 12-second smoke test. Separate runs cannot be added together.
+CI runs a 65-second rehearsal and separate short CLI fault tests. Never
+add runs. A week cannot run in Actions. Local ci.sh retains the 12 s smoke.
+
+Use a spare, non-production Linux systemd host with cgroup v2, stable
+power, suspend disabled, no charger access and a dedicated filesystem.
+Use the reviewed checkout, pinned venv and its verified ocpp-server.
+Record source, host, versions and SHA-256. Budget for about 484,000
+meter rows plus indexes, WAL, SQLite temporary space and logs. Measure
+growth on the target filesystem during rehearsal and allow headroom.
+Check space and the minute progress log from outside the unit. Stop the
+printed unit on low space, stalled traffic or memory pressure. The transient
+unit has private loopback, one core quota, 1 GiB memory, 64 tasks, no
+restart and a 169-hour hard limit including setup and verification.
+Use an existing machine with no recurring allocation. A remote terminal
+disconnect must not break the log pipes (use tmux). Keep host uptime
+and systemd journal evidence. No unattended cloud provisioning.
+
+The private sibling week.json.run retains each DB and SQLite sidecars.
+After the process stops, archive the directory intact with logs and
+hashes under owner-only access, including on failure. Terminal JSON is
+hard-linked from receipt.json without replacement. Require passed,
+requested_seconds=604800 and soak.endurance_168h=true, plus clean unit
+exit and external review. SIGTERM attempts orderly failure publication.
+Host loss, SIGKILL or full disk can leave an incomplete directory without
+a receipt. Missing or failed receipts cannot count. Never resume or reuse.
+CI seals synthetic ledgers with the existing window certificate for seven
+days. Keep its private key separate. Weekly retention is host-local.
 
 CI also passes `--compare` with the pinned CSMS source on PYTHONPATH.
 Two trials per engine in ABBA order each use a new ledger, one charger,
-10 warmup and 240 sequential MeterValues requests. The Python adapter
+10 warmup and 1,200 sequential MeterValues requests. The Python adapter
 uses real ChargePointSession handlers and EventStore over WebSockets.
+Compare response digests after removing boot time and the allocated
+transaction ID. Check ownership and transaction counts separately.
+Recover an acknowledged meter reading after a forced SIGKILL. Verify the
+soak's per-station ordered meter payload digests against the sent stream.
 The simulator is outside measured server processes. Each trial verifies
 the final transaction and inbound evidence after process termination.
 
