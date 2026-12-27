@@ -22,7 +22,7 @@ def inventory(parser, path):
         fields.append(dict(dest=a.dest, flags=a.option_strings, nargs=a.nargs,
                            action=type(a).__name__, type=getattr(a.type, "__name__", None),
                            choices=list(a.choices) if a.choices is not None else None,
-                           default=a.default, required=a.required, help=a.help))
+                           default=a.default, required=a.required and not (not a.option_strings and a.nargs == "*"), help=a.help))
     matrix[path] = dict(help=parser.format_help(), usage=parser.format_usage(),
                         fields=fields, exclusive=groups,
                         support={"": "help", "help": "help", "status": "snapshot",

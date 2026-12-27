@@ -31,6 +31,11 @@ def normalize(out):
     data = obj.get("data", {})
     if "cursor" in data:
         assert data.pop("source_id") and data.pop("exported_at")
+    report = data.get("status", data)
+    if "rfid_authorization" in report:
+        policy = report.pop("rfid_authorization")
+        assert policy == (None if report["storage"]["schema_compiled"] == 8 else
+                          {"source": "offline-unknown", "valid": False})
     storage = data.get("status", data).get("storage")
     if storage:
         assert storage["schema_database"] == storage["schema_compiled"] in (2, 8)

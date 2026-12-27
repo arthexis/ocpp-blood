@@ -132,7 +132,7 @@ def status(db, cp=None, charging=False):
                      activity="unknown", availability="unknown", protocol=None,
                      status=None, error_code=None, info=None, derived_status=None,
                      connectors=[]) for r in rows if not charging]
-    return dict(chargers=chargers, rfid_authorization=None,
+    return dict(chargers=chargers, rfid_authorization=dict(source="offline-unknown", valid=False),
                 server=dict(state="stopped", started_at=None),
                 storage=dict(database="ok", schema_compiled=2, schema_database=2,
                              transactions="missing"))

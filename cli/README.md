@@ -34,11 +34,11 @@ Read commands reject invalid arguments with code 2. Blood caps pages at
 1000 and filters at 32 fragments. Unsupported projections fail explicitly.
 Status and inspection currently accept only Heartbeat/BootNotification histories
 without transactions. Stopped and disconnected refer to the offline copy.
-Null policy means unknown here. Do not use results to authorize charging.
+An unobserved policy is marked invalid (offline-unknown), because classic renders null as Allow All. Do not use results to authorize charging.
 Host management stays external. Discover remains manual only.
 
 Bookworm CI compares actual executables on separate synthetic databases.
-Only source ID, export time and schema version differ by design in the
+Source ID, export time, unobserved policy and schema version differ by design in the
 tested JSON. Error checks compare the final diagnostic line. The n=5 median
 includes process startup and two rows. It cannot establish sustained performance,
 field parity or P6 acceptance. No hardware, production service or tests of
