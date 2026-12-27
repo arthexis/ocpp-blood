@@ -344,6 +344,47 @@ with tempfile.TemporaryDirectory() as work:
         append(action, {"status": state}, {"status": state})
     compare("alerts -n 2 -j")
     compare("alerts")
+    # Supplement only the private disposable copy. A normal v2 ledger cannot
+    # recover historical GetConfiguration replies from the capability flag.
+    db.execute("""CREATE TABLE lab_config_v1(id INTEGER PRIMARY KEY, charger_id TEXT NOT NULL,
+                  received_at TEXT NOT NULL, coverage TEXT NOT NULL, body TEXT NOT NULL) STRICT""")
+    def capture(request, response, scope):
+        if request is not None:
+            store.record_ocpp("SIM", "GetConfiguration", request, direction="out")
+        store.record_ocpp("SIM", "GetConfiguration", response)
+        n, at = source.execute("SELECT id,received_at FROM events ORDER BY id DESC LIMIT 1").fetchone()
+        wire = {"configurationKey": response.get("configuration_key"),
+                "unknownKey": response.get("unknown_key")}
+        db.execute("INSERT INTO lab_config_v1 VALUES(?, 'SIM', ?, ?, ?)",
+                   (n, at, scope, json.dumps(wire)))
+        db.commit()
+        return n
+
+    secret = "SYNTHETIC-NEVER-OUTPUT"
+    first = capture({}, {"configuration_key": [
+        dict(key="HeartbeatInterval", readonly=False, value="60"),
+        dict(key="API-Key", readonly=True, value=secret),
+        dict(key="SimPin", readonly=False, value=secret),
+        dict(key="Key23", readonly=False, value=secret)]}, "full")
+    bad = capture(None, {"configuration_key": [{"key": "bad", "readonly": "false", "value": secret}]}, "unknown")
+    last = capture({"key": ["Missing"]}, {"unknown_key": ["Missing"]}, "partial")
+    capture(None, {"configuration_key": [dict(key="Model", readonly=True)]}, "unknown")
+    for extra in ("", "--limit 1", f"--limit 1 --after {first}", f"--after {bad}",
+                  f"--after {last}", "--after 999"):
+        args = "export --config-history -j " + extra
+        left, right = run(classic, args), run(blood, args)
+        assert secret not in right
+        a, b = json.loads(left), json.loads(right)
+        assert a["data"].pop("source_id") and b["data"].pop("source_id") == db.execute(
+            "SELECT source FROM identity").fetchone()[0]
+        assert a == b, (a, b)
+    args = "export --limit 2"
+    assert run(classic, args).splitlines()[1:] == run(blood, args).splitlines()[1:]
+    args = "export --config-history --limit 2"
+    assert run(classic, args).splitlines()[1:] == run(blood, args).splitlines()[1:]
+    for extra in ("--limit 0", "--limit 501", "--after -1"):
+        args = "export --config-history " + extra
+        assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1]
     source.close()
     db.close()
     file.chmod(0o644)

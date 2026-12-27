@@ -1,4 +1,4 @@
-# Offline command compatibility v7 (partial, #14)
+# Offline command compatibility v8 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -31,7 +31,7 @@ no control socket, installation, or automatic Discover.
 |alerts, faults|Inbound fault, emergency, diagnostic and firmware evidence. Text and JSON|No runtime connectivity or outbound authorization observations|
 |txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|No timeline, human ID detail, unbounded scans or text meter summaries|
 |reconcile|Physical connector text and JSON with open IDs|Overlapping active sessions on a connector rejected|
-|export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time. Transaction projections, energy, telemetry, fingerprints. No config history|
+|export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time. Transaction projections, energy, telemetry, fingerprints. Separate --config-history only on lab evidence|
 |reset|Public CLI exits 2. In-process fixture compares Soft/Hard request, Accepted 0, rejection, timeout, denied or unconfirmed 1|No production authorization or transport. No retry. No MCP parity claim|
 |config|Fixture-only HeartbeatInterval read checks request and tabular output|No writes, secret keys or control transport|
 |close-idle-session|In-memory SIM only. Compare root, owner, foreign and unreadable peer credentials against classic handler, plus malformed session and unconfirmed result|No OS identity or live server integration|
@@ -89,3 +89,16 @@ instead use precomputed connector state. Results omit tags and raw payloads.
 CI compares stdio JSON-RPC messages with the pinned provider in default
 read-only mode, including invalid requests and rejected execution. The
 79 CLI parser paths remain separate from this protocol.
+
+## Configuration history
+
+Blood v2 tracks an in-memory capability after GetConfiguration. It does not
+persist correlated command replies. An unaugmented snapshot fails explicitly.
+The differential lab adds a private lab_config_v1 table to a disposable copy
+only. Each simulated reply includes an independent increasing ID, charger,
+receipt time, matched request coverage and wire body. Coverage must come from
+the fixture, never from response key counts. Malformed replies advance the
+cursor even when omitted. Redaction follows the pinned classic key policy.
+No live capture, import command or ordinary export backfill is implied.
+Production would require a separately reviewed correlation and retention
+design with secrets removed before persistence.
