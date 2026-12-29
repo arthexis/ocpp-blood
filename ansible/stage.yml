@@ -3,7 +3,7 @@
   ansible.builtin.include_tasks: verify.yml
   vars:
     desired_sha: "{{ previous_sha }}"
-- name: Copy the independently approved decrypted Bookworm artifact over Ansible
+- name: Copy the independently approved decrypted platform artifact over Ansible
   ansible.builtin.copy:
     src: "{{ candidate_file }}"
     dest: "{{ shadow_dir }}/.upgrade/candidate"

@@ -1,0 +1,16 @@
+---
+- name: Update the dormant transaction observer on the approved canary
+  hosts: ocpp-abb-1
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    shadow_dir: /opt/ocpp-blood-shadow
+    shadow_live: /opt/ocpp-blood-shadow/ocpp-shadow
+  tasks:
+    - name: admission | Bind the play to its sole inventory alias
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all == ['ocpp-abb-1'] and inventory_hostname == 'ocpp-abb-1'
+    - name: admission | Run the shared dormant upgrade
+      ansible.builtin.import_tasks: upgrade.yml

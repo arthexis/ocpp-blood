@@ -175,7 +175,8 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
     python3 -B test_release.py
     export ANSIBLE_CONFIG="$PWD/ansible.cfg"
     "$work/ansible/bin/ansible-playbook" -i 'gway-002,' --syntax-check shadow.yml
-    "$work/ansible/bin/ansible-playbook" -i 'localhost,' fixture.yml | tee "$work/fixture.log"
+    "$work/ansible/bin/ansible-playbook" -i 'ocpp-abb-1,' --syntax-check abb.yml
+    "$work/ansible/bin/ansible-playbook" -i 'localhost,' fixture.yml -e "lab_build=$PWD/../$shadow" | tee "$work/fixture.log"
     grep '^SHADOW_PHASES ' "$work/fixture.log"
   )
 fi

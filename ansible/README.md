@@ -1,4 +1,4 @@
-# Review candidate · existing ARM64 Shadow reader only
+# Review candidate · existing dormant Shadow readers
 
 No inventory, secrets, release download, boot enablement or arming is shipped.
 This play has no task that starts an executable or changes a unit. It cannot
@@ -7,20 +7,48 @@ restart Python. A fresh session requires separately approved orchestration.
 
 Run from a clean trusted checkout on an isolated controller with pinned
 ansible-core 2.19.4, verified SSH host keys and one reviewed inventory alias
-gway-002. No other inventory target is supported. Verify current eligibility,
+gway-002 or ocpp-abb-1. Only one play and one host per invocation. Verify current eligibility,
 idle state, one operator, available storage, exact unit files and policy
 before invocation. Keep the original signed-off artifact available for
-rollback. Obtain the encrypted ARM64 Bookworm artifact from the exact
+rollback. Obtain the encrypted platform artifact from the exact
 approved private CI run. Verify provenance, run, tree and decrypted SHA-256
 out of band. Never extract a key from the node. Reject missing evidence.
 
 Review a private operator manifest with only shadow_run (successful current main push run ID), shadow_commit (full checkout
 SHA), shadow_machine_sha (approved machine-id file SHA-256), previous_sha,
-candidate_sha (decrypted executable SHA-256) and candidate_file (absolute
+candidate_sha (decrypted executable SHA-256) approval_signature (absolute detached signature path) and candidate_file (absolute
 controller path). No untrusted extra variables or task skipping. Use the
 approved checkout containing both the playbook and reader source.
 
-    cd ansible
+Both plays require independent approval. On the private controller, use
+umask 077 and run the following in ansible/ with the seven reviewed values.
+Keep the request outside git. The last three values bind the node and rollback.
+
+    python3 -B verify_release.py "$COMMIT" "$RUN" "$SHA" "$FILE" "$ALIAS" "$MACHINE_SHA" "$PREVIOUS_SHA" > "$REQUEST"
+
+Have the operator independently check the resulting exact JSON bytes against
+the private receipt, current main, reviewed inventory and run before signing
+with OpenSSL dgst -sha256 -sign on their own signing system. The controller
+requires the independently enrolled root-owned /etc/ocpp-blood/reviewer.pem
+public key. CMS protects confidentiality. Only the detached signature approves
+this transition. No private signing material goes to the controller or node.
+This approval binds bytes and scope, and does not reserve an idle window.
+Do not run if the release, window, reviewer or host key cannot be confirmed.
+
+| Play | Inventory | Platform | Artifact | Mode |
+|---|---|---|---|---|
+| shadow.yml | gway-002 | Debian Bookworm aarch64 glibc 2.36 | replay-arm64 / ocpp-shadow-bookworm | --live |
+| abb.yml | ocpp-abb-1 | Ubuntu Noble x86_64 glibc 2.39 | replay-x86_64 / ocpp-shadow | --live-absent-v1 |
+
+Both require ocpp-shadow:ocpp-shadow-feed with 5% CPU, 16/32 MiB high/max,
+zero swap, eight tasks and private networking. ABB additionally snapshots
+four Reports PIDs. Confirm Reports application health and absence of competing
+maintenance externally. Do not change policy files. Run only the applicable
+line from ansible/ for the first idle host. Close and review its receipt,
+retained backup, controller health and service continuity before admitting
+a second host with separate signed inputs. Never run concurrently.
+
+    ANSIBLE_CONFIG="$PWD/ansible.cfg" ansible-playbook -i "$PRIVATE_INVENTORY" abb.yml --limit ocpp-abb-1 -e "@$PRIVATE_MANIFEST"
     ANSIBLE_CONFIG="$PWD/ansible.cfg" ansible-playbook -i "$PRIVATE_INVENTORY" shadow.yml --limit gway-002 -e "@$PRIVATE_MANIFEST"
 
 The upgrade requires terminal DISARMED_SENT for the same live controller
@@ -45,14 +73,14 @@ OCPP_PHASES pair with equivalent scope. The documented Python x86-64 warm
 release-preparation experiment is not such a pair.
 
 CI syntax checks the canary play and runs only fixture.yml with temporary
-inert files, successful upgrade, rollback and digest rejection. It does not
+native CI candidate bytes and an inert incumbent, successful upgrade, rollback and digest rejection. It does not
 exercise the real machine guard, SSH, systemd or production credentials.
 
 ## Release binding and uncertain state
 
 The trusted controller needs authenticated read-only gh access. verify_release.py
 rejects a dirty checkout, stale main, PR build, wrong workflow, attempt,
-source or checkout. It independently downloads the private replay-arm64 ZIP,
+source or checkout. It independently downloads the private platform ZIP,
 checks the GitHub digest, provenance and encrypted member, then binds the
 operator-supplied decrypted bytes to that run. Ansible verifies staged bytes
 again. Decryption remains outside this play. Keep the artifact and manifest
