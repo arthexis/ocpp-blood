@@ -38,7 +38,14 @@ def offline(root):
         [2, "A", change(METER, transactionId=99), [3, "05", {}]],
         [3, "A", change(STOP, transactionId=99), [3, "06", {}]],
     ]
-    assert run(records)["meter_checks"] == 1
+    summary = run(records)
+    assert summary["meter_checks"] == summary["start_meter_checks"] == 1
+    for low, high in ((0, 0), (123456789, 123456790), (999, 1)):
+        first = [1, "A", change(start, meterStart=low), records[0][3]]
+        last = [2, "A", change(STOP, transactionId=99, meterStop=high), records[2][3]]
+        receipt = run([first, last])
+        assert receipt["start_meter_checks"] == receipt["meter_checks"] == 1
+        assert receipt["matched"] == 2
     assert run(records[:1] + [[2, "B", records[1][2], [3, "05", {}]]], 1)["unmapped"] == 1
     assert run([[1, "A", HEART, [3, "02", {"currentTime": "2026-02-01T00:00:00Z",
                                              "extra": 1}]]], 1)["different"] == 1

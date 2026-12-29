@@ -248,3 +248,18 @@ Median milliseconds on the synthetic fixture after adding 1,001 transactions:
 The larger copy had extra native-only evidence. No classic timing is
 available for that case. These are individual CI samples, with no claim
 about service latency, production throughput or hardware equivalence.
+
+### Sparse diagnostic reads
+
+Alerts and faults retain at most the requested newest rows in a heap,
+ordered by classic receive timestamp text then integer ID. The sealed
+snapshot budget is 10,000 candidate notifications after SQL scope filters
+before time filtering, about five million SQLite VM instructions, 64 KiB
+per in-window payload and 16 MiB cumulative. Oversized queries fail before
+output. The sparse benchmark includes process startup. No route count change.
+
+The disposable reservation store authenticates clock, watermark and body
+together, even after expiry. A complete file rollback remains outside this
+lab model. The native observer separately verifies the integer start register
+for each accepted start in start_meter_checks. The existing meter_checks
+counter verifies stops. Neither counter compares classic stored energy.

@@ -1,5 +1,6 @@
 """Inbound alerts and faults from sealed diagnostics snapshots."""
 import json
+import heapq
 from history import MAX_ROWS, bounds, instant
 
 
@@ -54,22 +55,14 @@ def diagnostics(db, a):
     if a.limit > MAX_ROWS and not getattr(a, "duration", None) and (faults or not a.no_limit):
         raise ValueError("Blood page limit exceeded")
     lower, upper = bounds(a)
-    result = []
-    for row in db.execute("""SELECT * FROM events WHERE action IN
-            ('StatusNotification','FirmwareStatusNotification','DiagnosticsStatusNotification')
-            AND (? IS NULL OR charger_id=?) ORDER BY received_at DESC,id DESC""", (a.charger, a.charger)):
-        if not faults and a.transaction is not None and a.transaction != (row["transaction_id"] or None):
-            continue
-        at = instant(row["received_at"])
-        if (lower and at < lower) or (upper and at > upper):
-            continue
-        if item := classify(row, faults):
-            result.append(item)
-            if len(result) > MAX_ROWS:
-                raise ValueError("Blood page limit exceeded")
-            if len(result) == a.limit:
-                break
-    result.reverse()
+    # The immutable CLI connection is dedicated to this invocation. Bound
+    # SQLite work even when almost no rows pass the indexed filters.
+    ticks = iter(range(5000))
+    db.set_progress_handler(lambda: next(ticks, None) is None, 1000)
+    try:
+        result = latest(db, a, faults, lower, upper)
+    finally:
+        db.set_progress_handler(None, 0)
     if a.json:
         obj = {"faults": result} if faults else dict(schema="ocpp-csms/alert/v1", data=dict(alerts=result))
         print(json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
@@ -97,3 +90,44 @@ def diagnostics(db, a):
         if not all(line.isprintable() for line in lines):
             raise ValueError("invalid display value")
         print(*lines, sep="\n")
+
+
+def latest(db, a, faults, lower, upper):
+    clauses = ["action='StatusNotification'" if faults else
+               "action IN ('StatusNotification','FirmwareStatusNotification','DiagnosticsStatusNotification')"]
+    values = []
+    if a.charger is not None:
+        clauses.append("charger_id=?")
+        values.append(a.charger)
+    if not faults and a.transaction is not None:
+        clauses.append("transaction_id=? AND transaction_id<>0")
+        values.append(a.transaction)
+    sql = """SELECT id,received_at,charger_id,transaction_id,action,
+             CASE WHEN length(CAST(payload_json AS BLOB))<=65536 THEN payload_json END AS payload_json
+             FROM events WHERE """ + " AND ".join(clauses) + " LIMIT 10001"
+    heap = []
+    remaining = 16 * 1024 * 1024
+    for index, row in enumerate(db.execute(sql, values)):
+        if index == 10000:
+            raise ValueError("Blood diagnostic scan exceeds 10000 candidates")
+        at = instant(row["received_at"])
+        if (lower and at < lower) or (upper and at > upper):
+            continue
+        payload = row["payload_json"]
+        if payload is None or not isinstance(payload, str):
+            raise ValueError("invalid or oversized diagnostic evidence")
+        remaining -= len(payload.encode())
+        if remaining < 0:
+            raise ValueError("Blood diagnostic payload budget exceeded")
+        item = classify(row, faults)
+        if item is None:
+            continue
+        # Match classic receive timestamp and integer event ID ordering.
+        entry = (row["received_at"], row["id"], item)
+        if len(heap) < a.limit:
+            heapq.heappush(heap, entry)
+            if len(heap) > MAX_ROWS:
+                raise ValueError("Blood page limit exceeded")
+        else:
+            heapq.heappushpop(heap, entry)
+    return [item for _, _, item in sorted(heap)]
