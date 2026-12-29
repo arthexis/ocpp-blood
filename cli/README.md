@@ -1,4 +1,4 @@
-# Offline command compatibility v14 (partial, #14)
+# Offline command compatibility v15 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -34,7 +34,7 @@ no control socket, installation, or automatic Discover.
 |explain|Read-only text around an instant or inside an explicit interval|Latest 1000 records, inbound only|
 |events --follow|Initial history and ordered batches, JSONL, raw JSONL or text. Ctrl+C exits 0|Lab copies only. No runtime event table|
 |alerts, faults|Inbound fault, emergency, diagnostic and firmware evidence. Text and JSON|No runtime connectivity or outbound authorization observations|
-|txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|Text detail, meter summaries and bounded --events timeline. No unbounded scans|
+|txn|ocpp-csms/transactions/v1, ID, active, last, cp, connector, receive time, UTC days, intervals, text list|Text detail, meter summaries and bounded --events timeline. -N removes the default 20 within the snapshot safety limits|
 |reconcile|Physical connector text and JSON with open IDs|Overlapping active sessions on a connector rejected|
 |export|0, text or ocpp-csms/export/v1, after 0, limit 500|Native source/time. Transaction projections, energy, telemetry, fingerprints. Separate --config-history only on lab evidence|
 |reset|Public CLI exits 2. In-process fixture compares Soft/Hard request, Accepted 0, rejection, timeout, denied or unconfirmed 1|No production authorization or transport. No retry. No MCP parity claim|
@@ -195,3 +195,17 @@ declared snapshot clock and distinguish cancellation and use from expiry.
 The fixture checks expired and ambiguous outcomes on classic and refusal
 on Blood v2, whose inbound events cannot establish the originating request.
 No reservation writer or new table is included.
+
+## v15 transaction evidence
+
+The [public matrix](matrix.json) retains 79 routes. There are 24 partial
+offline reads or catalog paths, 2 simulation only, 4 help and 49 help only.
+The [lab overlay](lab-matrix-v1.json) counts 24/7/4/44. No new route.
+
+txn -N and --no-limit preserve the classic default override, including
+filters and --last. The CLI refuses results it cannot fully evaluate within
+1000 candidate transactions and 1000 matching MeterValues events before
+time filtering. Charger, transaction, connector, tag and active filters apply
+before the meter cap. Detail --events refuses timelines over 1000 rows
+instead of silently returning a prefix. These reads use sealed Blood
+snapshots. Historical configuration still requires separate lab evidence.
