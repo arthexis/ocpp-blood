@@ -326,6 +326,12 @@ with tempfile.TemporaryDirectory() as work:
                  "energy", "energy -L", "energy --cp SIM -j", "energy --cp none", "energy -c 3 -j",
                  "energy --since 2026-01-07 --until 2026-01-07 -j", "energy -c 4 -j"):
         compare(args)
+    # Independent integer expectations, not just agreement between renderers.
+    for exe in (classic, blood):
+        energy_data = json.loads(run(exe, "energy --cp SIM -j"))["data"]
+        assert energy_data["summary"]["energy_wh"] == 1040  # 2540 - 1500
+        assert any(row["energy_wh"] == 2700 and row["power_w"] == 1650
+                   for row in energy_data["series"])  # 2.7 kWh and 1.3 kW + 350 W
     for args in ("energy -c -1", "energy --since invalid", "energy --since 2026-01-02 --until 2026-01-01", "cp"):
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
     for args in (f"txn explain {tx}", f"txn explain {open_id} -j",
