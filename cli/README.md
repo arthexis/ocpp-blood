@@ -251,15 +251,19 @@ about service latency, production throughput or hardware equivalence.
 
 ### Sparse diagnostic reads
 
-Alerts and faults retain at most the requested newest rows in a heap,
-ordered by classic receive timestamp text then integer ID. The sealed
-snapshot budget is 10,000 candidate notifications after SQL scope filters
-before time filtering, about five million SQLite VM instructions, 64 KiB
-per in-window payload and 16 MiB cumulative. Oversized queries fail before
-output. The sparse benchmark includes process startup. No route count change.
+Alerts and faults normalize receipt times to UTC microseconds for inclusive
+SQL filtering and order by instant then integer ID descending. This supports
+mixed precision and offsets. The reference stores canonical UTC text.
+The v2 ledger lacks a time index. SQLite may inspect more rows to rank keys
+but never sorts payloads. A five-million-instruction VM budget bounds this
+work. At most 10,000 scoped, in-window candidates are classified with 64 KiB
+per payload and 16 MiB total. A count stops once the newest matching set is
+complete. -N fails rather than returning a partial list on exhaustion.
+The sparse benchmark includes CLI startup. No route count change.
 
 The disposable reservation store authenticates clock, watermark and body
-together, even after expiry. A complete file rollback remains outside this
-lab model. The native observer separately verifies the integer start register
-for each accepted start in start_meter_checks. The existing meter_checks
-counter verifies stops. Neither counter compares classic stored energy.
+together, even after expiry. An attacker restoring an entire earlier valid
+database can roll back all three. The HMAC does not detect that rollback.
+Production needs an independent trusted high-water mark or equivalent.
+The native observer verifies each accepted start register in start_meter_checks
+and each stop in meter_checks. Neither counter compares classic stored energy.

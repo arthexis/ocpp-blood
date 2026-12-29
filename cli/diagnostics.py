@@ -1,6 +1,5 @@
 """Inbound alerts and faults from sealed diagnostics snapshots."""
 import json
-import heapq
 from history import MAX_ROWS, bounds, instant
 
 
@@ -102,32 +101,37 @@ def latest(db, a, faults, lower, upper):
     if not faults and a.transaction is not None:
         clauses.append("transaction_id=? AND transaction_id<>0")
         values.append(a.transaction)
-    sql = """SELECT id,received_at,charger_id,transaction_id,action,
-             CASE WHEN length(CAST(payload_json AS BLOB))<=65536 THEN payload_json END AS payload_json
-             FROM events WHERE """ + " AND ".join(clauses) + " LIMIT 10001"
-    heap = []
+    # The native ledger writes UTC milliseconds. Classic fixtures use six
+    # fractional digits. Normalize both without SQLite floating point dates.
+    def utc_key(value):
+        return instant(value).isoformat(timespec="microseconds")
+
+    db.create_function("alert_utc", 1, utc_key, deterministic=True)
+    for operator, bound in ((">=", lower), ("<=", upper)):
+        if bound is not None:
+            clauses.append("alert_utc(received_at) " + operator + " ?")
+            values.append(bound.isoformat(timespec="microseconds"))
+    # Sort only keys, never wire or payload bytes. There is no time index
+    # on v2 snapshots. The VM budget also bounds misses during this sort.
+    sql = ("SELECT id, alert_utc(received_at) AS received FROM events WHERE "
+           + " AND ".join(clauses) + " ORDER BY received DESC, id DESC LIMIT 10001")
+    result = []
     remaining = 16 * 1024 * 1024
-    for index, row in enumerate(db.execute(sql, values)):
+    for index, key in enumerate(db.execute(sql, values)):
         if index == 10000:
             raise ValueError("Blood diagnostic scan exceeds 10000 candidates")
-        at = instant(row["received_at"])
-        if (lower and at < lower) or (upper and at > upper):
-            continue
+        row = db.execute("""SELECT id,received_at,charger_id,transaction_id,action,
+            CASE WHEN length(CAST(payload_json AS BLOB)) <= ? THEN payload_json END AS payload_json
+            FROM events WHERE id=?""", (min(65536, remaining), key["id"])).fetchone()
         payload = row["payload_json"]
-        if payload is None or not isinstance(payload, str):
+        if not isinstance(payload, str):
             raise ValueError("invalid or oversized diagnostic evidence")
         remaining -= len(payload.encode())
-        if remaining < 0:
-            raise ValueError("Blood diagnostic payload budget exceeded")
-        item = classify(row, faults)
-        if item is None:
-            continue
-        # Match classic receive timestamp and integer event ID ordering.
-        entry = (row["received_at"], row["id"], item)
-        if len(heap) < a.limit:
-            heapq.heappush(heap, entry)
-            if len(heap) > MAX_ROWS:
+        if item := classify(row, faults):
+            result.append(item)
+            if len(result) > MAX_ROWS:
                 raise ValueError("Blood page limit exceeded")
-        else:
-            heapq.heappushpop(heap, entry)
-    return [item for _, _, item in sorted(heap)]
+            if len(result) == a.limit:
+                break
+    result.reverse()
+    return result
