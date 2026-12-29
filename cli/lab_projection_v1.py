@@ -62,7 +62,13 @@ class ProjectionV1:
         elif actor is OBSERVER:
             require(len(rows) == 2 and all(type(v) is int and v >= 0 for v in rows))
         elif actor is LOCAL:
-            require(all(type(v) is int and 0 <= v <= at for v in rows))
+            # Explicitly attest the complete pending-only local manifest.
+            for row in rows:
+                require(type(row) is tuple and len(row) == 5)
+                t, state, suggested, files, notifications = row
+                require(type(t) is int and 0 <= t <= at and state == "requested")
+                require(suggested is None and files == () and notifications == ())
+            require(len({r[0] for r in rows}) == len(rows))
         else:
             require(False)
         self.watermark[actor] = seq
@@ -120,12 +126,17 @@ def query(view, reader, argv):
                     collector_state="received", sha256=digest, bytes=size)
     require(argv[1] in ("list", "status", "show"))
     parser.add_argument("--destination", choices=["local"], default="local")
-    parser.add_argument("--json", action="store_true", required=True)
-    parser.parse_args(argv[2:])
-    dates = sorted(view.read(reader, LOCAL), reverse=True)
-    return {"requests": [dict(charger="SIM", created_at=stamp(t), suggested_file=None,
-                              result="requested", files=[], notifications=[])
-                         for t in (dates if argv[1] == "list" else dates[:1])]}
+    parser.add_argument("--json", action="store_true")
+    opts = parser.parse_args(argv[2:])
+    rows = sorted(view.read(reader, LOCAL), reverse=True)
+    records = [dict(charger="SIM", created_at=stamp(t), suggested_file=suggested,
+                    result=state, files=list(files), notifications=list(notifications))
+               for t, state, suggested, files, notifications in
+               (rows if argv[1] == "list" else rows[:1])]
+    if opts.json:
+        return {"requests": records}
+    return "\n".join(f"{r['created_at']} SIM {r['result']} files=0 suggested=-"
+                     for r in records) or "No local HTTPS diagnostic requests."
 
 
 def main(view, reader, argv):
@@ -133,5 +144,5 @@ def main(view, reader, argv):
         result = query(view, reader, argv)
     except ValueError:
         return 2
-    print(json.dumps(result))
+    print(result if isinstance(result, str) else json.dumps(result))
     return 0
