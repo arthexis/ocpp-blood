@@ -43,8 +43,6 @@ def classify(row, faults):
 def diagnostics(db, a):
     faults = a.command == "faults"
     if not faults:
-        if a.no_limit:
-            raise ValueError("unsupported by Blood offline CLI")
         if a.transaction is not None and a.transaction < 0:
             raise ValueError("--transaction/--txn must be zero or greater")
         if a.raw and not a.json:
@@ -53,7 +51,7 @@ def diagnostics(db, a):
             raise ValueError("--verbose cannot be combined with --json")
     if a.limit < 1:
         raise ValueError("--limit must be positive")
-    if a.limit > MAX_ROWS and not getattr(a, "duration", None):
+    if a.limit > MAX_ROWS and not getattr(a, "duration", None) and (faults or not a.no_limit):
         raise ValueError("Blood page limit exceeded")
     lower, upper = bounds(a)
     result = []

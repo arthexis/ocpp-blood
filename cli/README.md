@@ -1,4 +1,4 @@
-# Offline command compatibility v16 (partial, #14)
+# Offline command compatibility v17 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -29,7 +29,7 @@ no control socket, installation, or automatic Discover.
 |rating list, rating show|Owner-only charger-ratings.json in the snapshot directory, text and JSON|No edit operations. Metadata must be supplied explicitly|
 |status -j|0, ocpp-csms/status/v1, cp and charging filters|Offline snapshot only. Native schema 2 vs 8. No live or transaction inference. Latest accepted connector notifications only. Human table and per-charger detail, with private snapshot path and explicit unknown policy|
 |inspect --offline|0, text or inspections JSON, cp/all, timeout (0,120], default 8|Offline transaction evidence. Live/deep and warnings unverified|
-|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. Compact adjacent meter requests show no inferred responses. No unlimited output|
+|events -j|0, ocpp-csms/events/v1, latest 200 chronological, cp, tx, txn (100 distinct IDs), only/exclude, count|Inbound only. Human boot, adjacent heartbeats and simple connector status. ISO and relative windows, duration counts and --raw -j for six inbound actions. Verbose, detail and local timestamps. Compact adjacent meter requests show no inferred responses. -N removes the default within the snapshot cap|
 |transaction-soc|Bounded historical SoC for one exact charger and transaction, ocpp-csms/transaction-soc/v1|Native source ID. A single valid reading gives only an end value|
 |explain|Read-only text around an instant or inside an explicit interval|Latest 1000 records, inbound only|
 |events --follow|Initial history and ordered batches, JSONL, raw JSONL or text. Ctrl+C exits 0|Lab copies only. No runtime event table|
@@ -223,3 +223,28 @@ Incomplete all-results requests and exhausted budgets fail before output.
 
 Of 79 public paths, 22 are partial offline reads, 2 static catalog,
 2 simulation only, 4 functional help and 49 help only. No new path.
+
+## v17 complete event and alert reads
+
+events and alerts accept -N / --no-limit. This removes the classic defaults
+of 200 events and 100 alerts after filtering. Alerts are counted after
+classification. More than 1000 results fail before any output. Existing
+inbound-only, raw action, and sealed-copy follow restrictions still apply.
+Tests use synthetic snapshots and compare the installed classic CLI.
+The public route count is unchanged (22 partial reads, 2 catalog,
+2 simulation, 4 functional help, 49 help-only out of 79).
+
+### Window cost sample from #35
+
+[Bookworm CI](https://github.com/arthexis/ocpp-blood/actions/runs/52595682637)
+measured five full CLI invocations per case, including process startup.
+Median milliseconds on the synthetic fixture after adding 1,001 transactions:
+
+| Runner | Single connector classic / Blood | Seven newest in UTC day classic / Blood | Single connector Blood only, 10,024 rows |
+|---|---:|---:|---:|
+| x86-64 | 212.02 / 42.70 | 235.96 / 61.46 | 43.81 |
+| ARM64 | 205.04 / 41.77 | 225.95 / 60.52 | 44.08 |
+
+The larger copy had extra native-only evidence. No classic timing is
+available for that case. These are individual CI samples, with no claim
+about service latency, production throughput or hardware equivalence.

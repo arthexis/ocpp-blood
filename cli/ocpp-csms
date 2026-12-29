@@ -148,8 +148,6 @@ def events(db, a):
     for flag in ("verbose", "detail"):
         if getattr(a, flag) and a.json:
             raise ValueError(f"--{flag} cannot be combined with --json")
-    if a.no_limit:
-        unsupported()
     where, values = ["1"], []
     lower, upper = bounds(a)
     in_window = None
@@ -709,7 +707,10 @@ def main(argv, *, fixture=None):
                     if not match or float(match[1]) <= 0:
                         raise ValueError("--limit must be a positive event count or duration (e.g. 1d)")
                     opts.duration, opts.limit = token, None
-            if opts.limit is None and (opts.since or opts.duration):
+            if path in ("events", "alerts") and opts.no_limit:
+                # Read one beyond the safety cap to distinguish a complete page.
+                opts.limit = MAX_ROWS + 1
+            elif opts.limit is None and (opts.since or opts.duration):
                 opts.limit = MAX_ROWS + 1
             else:
                 opts.limit = int(opts.limit if opts.limit is not None else 200)
