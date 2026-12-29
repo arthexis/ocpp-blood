@@ -22,13 +22,19 @@
           - candidate_sha is match('^[0-9a-f]{64}$')
           - shadow_dir == '/opt/ocpp-blood-shadow'
           - shadow_live == '/opt/ocpp-blood-shadow/ocpp-shadow'
-    - name: admission | Verify approved controller checkout
-      ansible.builtin.command: git -C {{ playbook_dir }}/.. rev-parse HEAD
+          - previous_sha != candidate_sha
+          - shadow_run | int > 0
+    - name: transfer | Verify current main push and ARM64 artifact provenance on controller
+      ansible.builtin.command:
+        argv: [python3, -B, "{{ playbook_dir }}/verify_release.py", "{{ shadow_commit }}",
+               "{{ shadow_run }}", "{{ candidate_sha }}", "{{ candidate_file }}"]
       become: false
       delegate_to: localhost
-      register: revision
+      register: release
       changed_when: false
-      failed_when: revision.stdout != shadow_commit
+    - name: transfer | Record provenance and download timing
+      ansible.builtin.debug:
+        msg: "{{ release.stdout | from_json }}"
     - name: admission | Match the existing machine without exposing its identity
       ansible.builtin.stat:
         path: /etc/machine-id
@@ -61,6 +67,17 @@
       failed_when: incumbent.rc != 0 or incumbent.stdout | int < 2
     - name: admission | Check dormant observer and controller
       ansible.builtin.include_tasks: guard.yml
+    - name: admission | Inspect active binary before any recovery or installation
+      ansible.builtin.include_tasks: reconcile.yml
+    - name: admission | Require pristine incumbent and no retained upgrade directories
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      register: prior
+      loop:
+        - "{{ shadow_dir }}/.upgrade"
+        - "{{ shadow_dir }}/.previous-{{ previous_sha }}"
+      failed_when: prior.stat.exists or observed.stat.checksum != previous_sha
     - name: admission | Acquire exclusive upgrade directory
       ansible.builtin.command: mkdir -m 0700 /opt/ocpp-blood-shadow/.upgrade
     - block:
@@ -77,23 +94,16 @@
           vars:
             desired_sha: "{{ candidate_sha }}"
       rescue:
+        - name: rollback | Reconcile disk even when the rename acknowledgement was lost
+          ansible.builtin.include_tasks: reconcile.yml
         - name: rollback | Verify safe handoff before restoring
           ansible.builtin.include_tasks: guard.yml
-          when: replaced is defined and replaced is changed
-        - name: rollback | Restore the verified backup
+          when: observed.stat.checksum == candidate_sha
+        - name: rollback | Restore only a proven candidate and verify old digest
           ansible.builtin.include_tasks: restore.yml
-          when: replaced is defined and replaced is changed
-        - name: rollback | Report failure and retain the lock for inspection
+          when: observed.stat.checksum == candidate_sha
+        - name: rollback | Preserve lock after any failure
           ansible.builtin.fail:
-            msg: Upgrade aborted. Do not arm or retry until reviewed.
-    - name: cleanup | Retain private verified previous binary for reviewed rollback
-      ansible.builtin.copy:
-        src: /opt/ocpp-blood-shadow/.upgrade/previous
-        dest: "/opt/ocpp-blood-shadow/.previous-{{ previous_sha }}"
-        remote_src: true
-        mode: '0600'
-      when: replaced is changed
-    - name: cleanup | Release staging lock only after verified success
-      ansible.builtin.file:
-        path: /opt/ocpp-blood-shadow/.upgrade
-        state: absent
+            msg: Upgrade interrupted. Inspect observed digest and lock before further action.
+    - name: cleanup | Finalize atomically without discarding recovery evidence
+      ansible.builtin.include_tasks: cleanup.yml

@@ -18,5 +18,4 @@
 - name: Atomically install approved bytes on the same filesystem
   ansible.builtin.command:
     argv: [mv, -T, --, "{{ shadow_dir }}/.upgrade/candidate", "{{ shadow_live }}"]
-  register: replaced
   when: previous_sha != candidate_sha

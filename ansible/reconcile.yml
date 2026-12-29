@@ -1,0 +1,16 @@
+---
+- name: Observe active bytes independently of any task result
+  ansible.builtin.stat:
+    path: "{{ shadow_live }}"
+    follow: false
+    checksum_algorithm: sha256
+  register: observed
+- name: Stop on any unknown executable or unsafe metadata
+  ansible.builtin.assert:
+    that:
+      - observed.stat.isreg and observed.stat.nlink == 1
+      - observed.stat.mode == '0755' and observed.stat.uid == directory.stat.uid
+      - observed.stat.checksum in [previous_sha, candidate_sha]
+- name: Record the observed state without assuming rollback
+  ansible.builtin.debug:
+    msg: "SHADOW_OBSERVED sha256={{ observed.stat.checksum }}"

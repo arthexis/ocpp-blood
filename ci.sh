@@ -172,6 +172,7 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
   "$work/ansible/bin/pip" install --disable-pip-version-check --only-binary=:all: ansible-core==2.19.4
   (
     cd ansible
+    python3 -B test_release.py
     export ANSIBLE_CONFIG="$PWD/ansible.cfg"
     "$work/ansible/bin/ansible-playbook" -i 'gway-002,' --syntax-check shadow.yml
     "$work/ansible/bin/ansible-playbook" -i 'localhost,' fixture.yml | tee "$work/fixture.log"

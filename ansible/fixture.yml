@@ -36,6 +36,36 @@
       ansible.builtin.include_tasks: stage.yml
     - name: install | Upgrade
       ansible.builtin.include_tasks: replace.yml
+    # No registered mv result. Simulate loss of acknowledgement at this boundary.
+    - name: install | Inject post-rename interruption
+      block:
+        - name: Simulate transport loss
+          ansible.builtin.fail:
+            msg: No rename acknowledgement
+      rescue:
+        - name: rollback | Reconcile active digest from disk only
+          ansible.builtin.include_tasks: reconcile.yml
+        - name: Require proven candidate
+          ansible.builtin.assert:
+            that: observed.stat.checksum == candidate_sha
+    - name: cleanup | Force destination conflict
+      ansible.builtin.file:
+        path: "{{ shadow_dir }}/.previous-{{ previous_sha }}"
+        state: directory
+        mode: '0700'
+    - name: cleanup | Inject cleanup failure
+      block:
+        - name: Attempt actual finalization
+          ansible.builtin.include_tasks: cleanup.yml
+        - name: Unexpected cleanup success
+          ansible.builtin.fail:
+            msg: Existing recovery directory was not respected
+      rescue:
+        - name: Require lock detection
+          ansible.builtin.assert:
+            that: ansible_failed_task.name == 'Inspect active lock after rename'
+        - name: Confirm retained candidate
+          ansible.builtin.include_tasks: reconcile.yml
     - name: health | Verify
       ansible.builtin.include_tasks: verify.yml
       vars:
@@ -62,6 +92,20 @@
           ansible.builtin.include_tasks: verify.yml
           vars:
             desired_sha: "{{ previous_sha }}"
+    - name: cleanup | Remove only the empty lab conflict
+      ansible.builtin.command:
+        argv: [rmdir, "{{ shadow_dir }}/.previous-{{ previous_sha }}"]
+    - name: transfer | Restore known lab candidate
+      ansible.builtin.copy:
+        content: new
+        dest: "{{ candidate_file }}"
+        mode: '0755'
+    - name: transfer | Restage
+      ansible.builtin.include_tasks: stage.yml
+    - name: install | Repeat after verified lab restore
+      ansible.builtin.include_tasks: replace.yml
+    - name: cleanup | Test successful finalization
+      ansible.builtin.include_tasks: cleanup.yml
     - name: cleanup | Remove the synthetic fixture
       ansible.builtin.file:
         path: "{{ tmp.path }}"
