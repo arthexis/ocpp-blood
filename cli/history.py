@@ -84,7 +84,8 @@ def select(db, a):
         clauses.append("state='open'")
     scope = "SELECT * FROM transactions WHERE " + " AND ".join(clauses)
     windowed = lower is not None or upper is not None
-    budget = 10000 if windowed else MAX_ROWS
+    scan_limit = 10000 if windowed else MAX_ROWS
+    budget = scan_limit
     complete = a.active or a.no_limit
     take = 1 if a.last else MAX_ROWS if complete else a.limit or 20
     selected = []
@@ -96,21 +97,22 @@ def select(db, a):
     while rows := cursor.fetchmany(128):
         budget -= len(rows)
         if budget < 0:
-            raise ValueError("Blood snapshot query exceeds 10000 rows" if windowed else
-                             "Blood snapshot query exceeds 1000 rows")
+            raise ValueError(f"Blood snapshot query exceeds {scan_limit} rows")
         items = page_items(rows, a)
         # Drive the join from this page so the native (charger, tx, id)
         # history index can seek to each transaction independently.
-        meters = db.execute(f"""SELECT e.charger_id,e.transaction_id,e.received_at,e.payload_json
+        meters = db.execute(f"""SELECT e.charger_id,e.transaction_id,e.received_at,
+            CASE WHEN length(CAST(e.payload_json AS BLOB)) <= ? THEN e.payload_json END AS payload_json
             FROM ({scope} AND transaction_id BETWEEN ? AND ?) t CROSS JOIN events e
             WHERE e.charger_id=t.charger_id AND e.transaction_id=t.transaction_id
               AND e.action='MeterValues' ORDER BY t.transaction_id,e.id LIMIT ?""",
-            [*values, rows[0]["transaction_id"], rows[-1]["transaction_id"], remaining_meters + 1])
+            [remaining_bytes, *values, rows[0]["transaction_id"], rows[-1]["transaction_id"], remaining_meters + 1])
         for r in meters:
             remaining_meters -= 1
             if remaining_meters < 0:
-                raise ValueError("Blood snapshot query exceeds 10000 rows" if windowed else
-                                 "Blood snapshot query exceeds 1000 rows")
+                raise ValueError(f"Blood snapshot query exceeds {scan_limit} rows")
+            if r["payload_json"] is None:
+                raise ValueError("Blood meter payload budget exceeded")
             remaining_bytes -= len(r["payload_json"].encode("utf-8"))
             if remaining_bytes < 0:
                 raise ValueError("Blood meter payload budget exceeded")

@@ -501,10 +501,10 @@ with tempfile.TemporaryDirectory() as work:
                        ((at, action, f"extra-{action}-{batch}-{i}", ident, '{}') for i in range(count)))
         db.commit()
 
-    def refused(args):
+    def refused(args, message="exceeds 1000 rows"):
         result = subprocess.run([blood, "--data-dir", str(paths[blood]), *args.split()],
                                 capture_output=True, text=True, timeout=10)
-        assert result.returncode == 2 and not result.stdout and "exceeds 1000 rows" in result.stderr
+        assert result.returncode == 2 and not result.stdout and message in result.stderr
 
     # More than seven internal pages, with equal activities spanning pages.
     for index in range(1001):
@@ -540,6 +540,18 @@ with tempfile.TemporaryDirectory() as work:
     refused("txn -c 30 -N -j")
     compare("txn -c 3 -N -j")
     compare(f"txn {open_id} -j")
+    # Native-only scan budgets, including an empty time window. Even -n 1
+    # must not return a provisional result before all pages are inspected.
+    overflow("MeterValues", 2, 8999)
+    compare("txn -c 30 --at 2026-02-01 -n 1 -j")
+    overflow("MeterValues", 3, 1)
+    refused("txn -c 30 --at 2026-02-01 -n 1 -j", "exceeds 10000 rows")
+    db.executemany("""INSERT INTO transactions(charger_id,start_identity,connector_id,
+        id_tag,meter_start,started_at,start_received_at,state,last_activity_at)
+        VALUES('SIM',?,?,'WINDOW',1500,?,?,'open',?)""",
+        ((f"budget-{i}", 2000+i, when, at, at) for i in range(9000)))
+    db.commit()
+    refused("txn --rfid WINDOW --at 2025-01-01 -n 1 -j", "exceeds 10000 rows")
     source.close()
     db.close()
     # Design gate for a future native reservation projection. Only classic
