@@ -605,22 +605,6 @@ with tempfile.TemporaryDirectory() as work:
         assert len(json.loads(out)["data"]["transactions"]) == 1
     print("window-ms native sparse n=5 rows", db.execute("SELECT count(*) FROM transactions").fetchone()[0],
           "median", round(statistics.median(times[blood][-5:]), 2))
-    refused("alerts --cp SPARSE -N -j", "10000 candidates")
-    # New matches above a long uninteresting tail, tied down to microseconds.
-    db.execute("UPDATE events SET received_at='2025-01-01T00:00:00.000Z' WHERE charger_id='SPARSE'")
-    for stamp in ("2026-01-01T12:00:00.125Z", "2026-01-01T13:00:00.125000+01:00"):
-        db.execute("""INSERT INTO events VALUES(NULL,?,'SPARSE','session',
-            'StatusNotification',?,NULL,?,'[]')""",
-            (stamp, stamp, json.dumps(dict(status="Faulted", connectorId=1, errorCode="InternalError"))))
-    newest = db.execute("SELECT max(id) FROM events").fetchone()[0]
-    db.commit()
-    def sparse_ids(flags):
-        obj = json.loads(run(blood, "alerts --cp SPARSE -j " + flags))
-        return [r["source_event_id"] for r in obj["data"]["alerts"]]
-    assert sparse_ids("-n 1") == [newest]
-    assert sparse_ids("-N --since 2026-01-01T07:00:00.125-05:00 --until 2026-01-01T12:00:00.125Z") == [newest-1, newest]
-    assert sparse_ids("-N --since 2026-01-01T12:00:00.125001Z") == []
-    refused("alerts --cp SPARSE -N -j", "10000 candidates")
     # Exactly 1000 classified rows fit. One more must fail without a prefix.
     def add_failures(start, end):
         db.executemany("""INSERT INTO events VALUES(NULL,?,'LIMIT','session',
@@ -648,6 +632,22 @@ with tempfile.TemporaryDirectory() as work:
     print("sparse-alert-ms n=5 rows=10000", round(statistics.median(times[blood][-5:]), 2))
     sparse(10000, 10001)
     refused("alerts --cp SPARSE -j -n 1", "10000 candidates")
+    refused("alerts --cp SPARSE -N -j", "10000 candidates")
+    # New matches above a long uninteresting tail, tied down to microseconds.
+    db.execute("UPDATE events SET received_at='2025-01-01T00:00:00.000Z' WHERE charger_id='SPARSE'")
+    for stamp in ("2026-01-01T12:00:00.125Z", "2026-01-01T13:00:00.125000+01:00"):
+        db.execute("""INSERT INTO events VALUES(NULL,?,'SPARSE','session',
+            'StatusNotification',?,NULL,?,'[]')""",
+            (stamp, stamp, json.dumps(dict(status="Faulted", connectorId=1, errorCode="InternalError"))))
+    newest = db.execute("SELECT max(id) FROM events").fetchone()[0]
+    db.commit()
+    def sparse_ids(flags):
+        obj = json.loads(run(blood, "alerts --cp SPARSE -j " + flags))
+        return [r["source_event_id"] for r in obj["data"]["alerts"]]
+    assert sparse_ids("-n 1") == [newest]
+    assert sparse_ids("-N --since 2026-01-01T07:00:00.125-05:00 --until 2026-01-01T12:00:00.125Z") == [newest-1, newest]
+    assert sparse_ids("-N --since 2026-01-01T12:00:00.125001Z") == []
+    refused("alerts --cp SPARSE -N -j", "10000 candidates")
     source.close()
     db.close()
     # Design gate for a future native reservation projection. Only classic
