@@ -472,6 +472,49 @@ with tempfile.TemporaryDirectory() as work:
     for extra in ("--limit 0", "--limit 501", "--after -1"):
         args = "export --config-history " + extra
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1]
+    # Exercise both real CLI parsers above the classic default page size.
+    for connector in range(10, 31):
+        when = f"2026-02-01T12:{connector}:00Z"
+        ident = store.commit_start("SIM", dict(connector_id=connector, id_tag="BATCH",
+                                                meter_start=1500, timestamp=when))
+        at = mirror("StartTransaction", ident, dict(connectorId=connector, idTag="BATCH",
+                                                   meterStart=1500, timestamp=when))
+        db.execute("""INSERT INTO transactions(transaction_id, charger_id, start_identity,
+            connector_id,id_tag,meter_start,started_at,start_received_at,state,last_activity_at)
+            VALUES(?,'SIM',?,?,'BATCH',1500,?,?,'open',?)""", (ident, str(ident), connector, when, at, at))
+    db.commit()
+    for args in ("txn --rfid BATCH -j", "txn -N --rfid BATCH -j", "txn --no-limit --rfid BATCH",
+                 "txn -N --last -j", "txn -N --cp SIM -T -j", "txn -N -c 30 -j",
+                 "txn --no-limit --rfid ABSENT -j", "txn -N --at 2026-02-01 -j"):
+        compare(args)
+    for flag, count in (("", 20), ("-N", 21)):
+        payload = json.loads(run(blood, f"txn {flag} --rfid BATCH -j"))
+        assert len(payload["data"]["transactions"]) == count
+    for exe in (classic, blood):
+        run(exe, "txn -N -n 5", 2)
+        run(exe, f"txn {ident} -N", 2)
+
+    # Overflow only one synthetic transaction in the disposable native copy.
+    # The full timeline must fail before any partial detail reaches stdout.
+    def overflow(action, batch=0, count=1000):
+        db.executemany("""INSERT INTO events VALUES(NULL,?,'SIM','session',?,?,?,?,'[]')""",
+                       ((at, action, f"extra-{action}-{batch}-{i}", ident, '{}') for i in range(count)))
+        db.commit()
+
+    def refused(args):
+        result = subprocess.run([blood, "--data-dir", str(paths[blood]), *args.split()],
+                                capture_output=True, text=True, timeout=10)
+        assert result.returncode == 2 and not result.stdout and "exceeds 1000 rows" in result.stderr
+
+    overflow("Heartbeat")
+    refused(f"txn {ident} --events")
+    overflow("MeterValues")
+    compare("txn -c 3 -N -j")
+    compare("txn -c 30 -N -j")
+    overflow("MeterValues", 1, 1)
+    refused("txn -c 30 -N -j")
+    compare("txn -c 3 -N -j")
+    compare(f"txn {open_id} -j")
     source.close()
     db.close()
     # Design gate for a future native reservation projection. Only classic

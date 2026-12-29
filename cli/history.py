@@ -71,7 +71,7 @@ def select(db, a):
     if a.transaction_id is not None and any((a.active, a.last, a.charger, a.connector is not None,
             a.id_tag, a.since, a.until, a.between, a.at, a.today, a.limit, a.no_limit)):
         raise ValueError("transaction ID cannot be combined with list filters or selectors")
-    if a.no_limit or (a.limit or 0) > MAX_ROWS:
+    if (a.limit or 0) > MAX_ROWS:
         raise ValueError("unsupported by Blood offline CLI")
     lower, upper = bounds(a)
     clauses, values = ["1"], []
@@ -82,7 +82,8 @@ def select(db, a):
             values.append(value)
     if a.active:
         clauses.append("state='open'")
-    rows = bounded(db.execute("SELECT * FROM transactions WHERE " + " AND ".join(clauses), values))
+    scope = "SELECT * FROM transactions WHERE " + " AND ".join(clauses)
+    rows = bounded(db.execute(scope, values))
     items = {}
     for r in rows:
         start = r["start_received_at"] if a.receive_time else r["started_at"]
@@ -95,9 +96,9 @@ def select(db, a):
             started_at=start, stopped_at=stop, meter_start_wh=r["meter_start"],
             meter_stop_wh=r["meter_stop"], energy_wh=energy, last_activity_at=stamp)
     if items:
-        meters = db.execute("""SELECT e.* FROM events e JOIN transactions t
+        meters = db.execute(f"""SELECT e.* FROM events e JOIN ({scope}) t
             ON t.charger_id=e.charger_id AND t.transaction_id=e.transaction_id
-            WHERE e.action='MeterValues' ORDER BY e.id""")
+            WHERE e.action='MeterValues' ORDER BY e.id""", values)
         for r in bounded(meters):
             item = items.get((r["charger_id"], r["transaction_id"]))
             if not item:
@@ -112,7 +113,9 @@ def select(db, a):
                 if (not lower or lower <= item["last_activity_at"])
                 and (not upper or upper >= item["last_activity_at"])]
     selected.sort(key=lambda item: (item["last_activity_at"], item["id"]), reverse=True)
-    return selected[:MAX_ROWS if a.active else 1 if a.last else a.limit or 20]
+    if a.last:
+        return selected[:1]
+    return selected if a.active or a.no_limit else selected[:a.limit or 20]
 
 
 def transactions(db, a, render):
@@ -128,8 +131,8 @@ def transactions(db, a, render):
         if rows:
             lines = detail(rows[0], a)
             if a.events:
-                events = db.execute("""SELECT * FROM events WHERE transaction_id=?
-                    ORDER BY received_at,id LIMIT 1000""", (a.transaction_id,)).fetchall()
+                events = bounded(db.execute("""SELECT * FROM events WHERE transaction_id=?
+                    ORDER BY received_at,id""", (a.transaction_id,)))
                 if any(row["charger_id"] != rows[0]["charger_id"] for row in events):
                     raise ValueError("ambiguous transaction owner")
                 lines.append("")
