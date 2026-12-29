@@ -1,0 +1,99 @@
+---
+- name: Update the dormant transaction observer on the approved canary
+  hosts: gway-002
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    shadow_dir: /opt/ocpp-blood-shadow
+    shadow_live: /opt/ocpp-blood-shadow/ocpp-shadow
+  tasks:
+    - name: admission | Require a reviewed single-host upgrade manifest
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'gway-002'
+          - ansible_play_hosts_all == ['gway-002']
+          - ansible_connection | default('ssh') == 'ssh'
+          - not ansible_check_mode
+          - shadow_commit is match('^[0-9a-f]{40}$')
+          - shadow_machine_sha is match('^[0-9a-f]{64}$')
+          - previous_sha is match('^[0-9a-f]{64}$')
+          - candidate_sha is match('^[0-9a-f]{64}$')
+          - shadow_dir == '/opt/ocpp-blood-shadow'
+          - shadow_live == '/opt/ocpp-blood-shadow/ocpp-shadow'
+    - name: admission | Verify approved controller checkout
+      ansible.builtin.command: git -C {{ playbook_dir }}/.. rev-parse HEAD
+      become: false
+      delegate_to: localhost
+      register: revision
+      changed_when: false
+      failed_when: revision.stdout != shadow_commit
+    - name: admission | Match the existing machine without exposing its identity
+      ansible.builtin.stat:
+        path: /etc/machine-id
+        checksum_algorithm: sha256
+      no_log: true
+      register: machine
+      failed_when: machine.stat.checksum != shadow_machine_sha
+    - name: admission | Require Debian Bookworm ARM64
+      ansible.builtin.command: "{{ item.cmd }}"
+      register: platform
+      changed_when: false
+      failed_when: platform.rc != 0 or platform.stdout != item.expected
+      loop:
+        - {cmd: 'uname -m', expected: aarch64}
+        - {cmd: 'grep ^VERSION_CODENAME= /etc/os-release', expected: VERSION_CODENAME=bookworm}
+    - name: admission | Inspect destination
+      ansible.builtin.stat:
+        path: "{{ shadow_dir }}"
+        follow: false
+      register: directory
+    - name: admission | Require a root-controlled directory
+      ansible.builtin.assert:
+        that:
+          - directory.stat.isdir and directory.stat.uid == 0
+          - directory.stat.mode in ['0755', '0750']
+    - name: admission | Record incumbent controller PID
+      ansible.builtin.command: systemctl show ocpp-csms.service -p MainPID --value
+      changed_when: false
+      register: incumbent
+      failed_when: incumbent.rc != 0 or incumbent.stdout | int < 2
+    - name: admission | Check dormant observer and controller
+      ansible.builtin.include_tasks: guard.yml
+    - name: admission | Acquire exclusive upgrade directory
+      ansible.builtin.command: mkdir -m 0700 /opt/ocpp-blood-shadow/.upgrade
+    - block:
+        - name: transfer | Stage and verify binary
+          ansible.builtin.include_tasks: stage.yml
+        - name: configuration | Recheck fixed policy and resource boundary
+          ansible.builtin.include_tasks: guard.yml
+        - name: install | Replace the binary only
+          ansible.builtin.include_tasks: replace.yml
+        - name: activation | Leave the watcher waiting without restart or arming
+          ansible.builtin.include_tasks: guard.yml
+        - name: health | Check installed digest
+          ansible.builtin.include_tasks: verify.yml
+          vars:
+            desired_sha: "{{ candidate_sha }}"
+      rescue:
+        - name: rollback | Verify safe handoff before restoring
+          ansible.builtin.include_tasks: guard.yml
+          when: replaced is defined and replaced is changed
+        - name: rollback | Restore the verified backup
+          ansible.builtin.include_tasks: restore.yml
+          when: replaced is defined and replaced is changed
+        - name: rollback | Report failure and retain the lock for inspection
+          ansible.builtin.fail:
+            msg: Upgrade aborted. Do not arm or retry until reviewed.
+    - name: cleanup | Retain private verified previous binary for reviewed rollback
+      ansible.builtin.copy:
+        src: /opt/ocpp-blood-shadow/.upgrade/previous
+        dest: "/opt/ocpp-blood-shadow/.previous-{{ previous_sha }}"
+        remote_src: true
+        mode: '0600'
+      when: replaced is changed
+    - name: cleanup | Release staging lock only after verified success
+      ansible.builtin.file:
+        path: /opt/ocpp-blood-shadow/.upgrade
+        state: absent

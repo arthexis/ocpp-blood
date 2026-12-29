@@ -1,0 +1,21 @@
+---
+- name: Verify incumbent
+  ansible.builtin.include_tasks: verify.yml
+  vars:
+    desired_sha: "{{ previous_sha }}"
+- name: Copy the independently approved decrypted Bookworm artifact over Ansible
+  ansible.builtin.copy:
+    src: "{{ candidate_file }}"
+    dest: "{{ shadow_dir }}/.upgrade/candidate"
+    mode: '0755'
+    follow: false
+    decrypt: false
+- name: Verify staged candidate
+  ansible.builtin.stat:
+    path: "{{ shadow_dir }}/.upgrade/candidate"
+    checksum_algorithm: sha256
+  register: artifact
+  failed_when: not artifact.stat.isreg or artifact.stat.checksum != candidate_sha
+- name: Report actual staged bytes and revision
+  ansible.builtin.debug:
+    msg: "SHADOW_ARTIFACT bytes={{ artifact.stat.size }} sha256={{ artifact.stat.checksum }}"

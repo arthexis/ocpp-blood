@@ -1,0 +1,22 @@
+---
+- name: Revalidate incumbent immediately before upgrade
+  ansible.builtin.include_tasks: verify.yml
+  vars:
+    desired_sha: "{{ previous_sha }}"
+- name: Keep a private verified rollback artifact
+  ansible.builtin.copy:
+    src: "{{ shadow_live }}"
+    dest: "{{ shadow_dir }}/.upgrade/previous"
+    remote_src: true
+    mode: preserve
+- name: Verify backup before committing
+  ansible.builtin.stat:
+    path: "{{ shadow_dir }}/.upgrade/previous"
+    checksum_algorithm: sha256
+  register: saved
+  failed_when: saved.stat.checksum != previous_sha
+- name: Atomically install approved bytes on the same filesystem
+  ansible.builtin.command:
+    argv: [mv, -T, --, "{{ shadow_dir }}/.upgrade/candidate", "{{ shadow_live }}"]
+  register: replaced
+  when: previous_sha != candidate_sha
