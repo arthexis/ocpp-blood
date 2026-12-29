@@ -433,7 +433,7 @@ with tempfile.TemporaryDirectory() as work:
     compare("alerts")
     # Equal receive times across a page boundary. Use the same source IDs
     # and microsecond UTC timestamps on both disposable copies.
-    tie = "2026-01-09T12:00:00.123456+00:00"
+    tie = "2026-01-09T12:00:00.123456Z"
     tied = []
     for state in ("Downloaded", "DownloadFailed", "InstallationFailed", "DownloadFailed"):
         append("FirmwareStatusNotification", {"status": state}, {"status": state})
@@ -442,7 +442,7 @@ with tempfile.TemporaryDirectory() as work:
             conn.execute("UPDATE events SET received_at=? WHERE id=?", (tie, ident))
             conn.commit()
         tied.append(ident)
-    args = f"alerts --since {tie} --until {tie} -n 2 -j"
+    args = f"alerts --since 2026-01-09T13:00:00.123456+01:00 --until {tie} -n 2 -j"
     compare(args)
     assert [r["source_event_id"] for r in json.loads(run(blood, args))["data"]["alerts"]] == tied[-2:]
     compare(f"alerts --since {tie} --until {tie} -N")
