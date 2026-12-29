@@ -431,6 +431,25 @@ with tempfile.TemporaryDirectory() as work:
         run(blood, args, 2)
     compare("alerts -n 2 -j")
     compare("alerts")
+    # Classic defaults differ: 200 events, 100 classified alerts.
+    for _ in range(201):
+        append("Heartbeat", {}, {})
+    for _ in range(101):
+        append("FirmwareStatusNotification", {"status": "DownloadFailed"},
+               {"status": "DownloadFailed"})
+    for args in ("events --only Heartbeat -j", "events -N --only Heartbeat -j",
+                 "events --no-limit --only Heartbeat --raw -j", "events -N --only Heartbeat",
+                 "events -N --cp absent -j", "events --no-limit --only Heartbeat --exclude beat -j",
+                 "alerts -j", "alerts -N -j", "alerts --no-limit --cp SIM",
+                 "alerts -N --raw -j", "alerts -N --cp absent -j"):
+        compare(args)
+    for name, extra, cap in (("events", "--only Heartbeat", 200), ("alerts", "", 100)):
+        def count(flag):
+            return len(json.loads(run(blood, f"{name} {flag} {extra} -j"))["data"][name])
+        assert count("") == cap and count("-N") > cap
+        for exe in (classic, blood):
+            run(exe, f"{name} -N -n 1", 2)
+            run(exe, f"{name} --no-limit --raw", 2)
     # Supplement only the private disposable copy. A normal v2 ledger cannot
     # recover historical GetConfiguration replies from the capability flag.
     db.execute("""CREATE TABLE lab_config_v1(id INTEGER PRIMARY KEY, charger_id TEXT NOT NULL,
@@ -565,6 +584,20 @@ with tempfile.TemporaryDirectory() as work:
         assert len(json.loads(out)["data"]["transactions"]) == 1
     print("window-ms native sparse n=5 rows", db.execute("SELECT count(*) FROM transactions").fetchone()[0],
           "median", round(statistics.median(times[blood][-5:]), 2))
+    # Exactly 1000 classified rows fit. One more must fail without a prefix.
+    def add_failures(start, end):
+        db.executemany("""INSERT INTO events VALUES(NULL,?,'LIMIT','session',
+            'FirmwareStatusNotification',?,NULL,?,'[]')""",
+            ((at, str(i), '{"status":"DownloadFailed"}') for i in range(start, end)))
+        db.commit()
+
+    add_failures(0, 1000)
+    for name in ("events", "alerts"):
+        data = json.loads(run(blood, f"{name} -N --cp LIMIT -j"))["data"]
+        assert len(data[name]) == 1000
+    add_failures(1000, 1001)
+    refused("events -N --cp LIMIT -j")
+    refused("alerts -N --cp LIMIT -j", "Blood page limit exceeded")
     source.close()
     db.close()
     # Design gate for a future native reservation projection. Only classic
