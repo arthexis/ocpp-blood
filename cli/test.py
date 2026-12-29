@@ -531,6 +531,14 @@ with tempfile.TemporaryDirectory() as work:
     refused("txn --rfid WINDOW --since 2026-03-01 -N -j")
     refused("txn --rfid WINDOW -n 1 -j")
 
+    # End-to-end startup and query medians, not server throughput.
+    for label, args in (("sparse", "txn -c 1100 --at 2026-03-02 -j"),
+                        ("dense", "txn --at 2026-03-01 -n 7 -j")):
+        for _ in range(5):
+            compare(args)
+        print("window-ms", label, "n=5 classic/blood",
+              *(round(statistics.median(times[exe][-5:]), 2) for exe in (classic, blood)))
+
     overflow("Heartbeat")
     refused(f"txn {ident} --events")
     overflow("MeterValues")
@@ -552,6 +560,11 @@ with tempfile.TemporaryDirectory() as work:
         ((f"budget-{i}", 2000+i, when, at, at) for i in range(9000)))
     db.commit()
     refused("txn --rfid WINDOW --at 2025-01-01 -n 1 -j", "exceeds 10000 rows")
+    for _ in range(5):
+        out = run(blood, "txn -c 1100 --at 2026-03-02 -j")
+        assert len(json.loads(out)["data"]["transactions"]) == 1
+    print("window-ms native sparse n=5 rows", db.execute("SELECT count(*) FROM transactions").fetchone()[0],
+          "median", round(statistics.median(times[blood][-5:]), 2))
     source.close()
     db.close()
     # Design gate for a future native reservation projection. Only classic
