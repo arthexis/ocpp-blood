@@ -54,22 +54,14 @@ def diagnostics(db, a):
     if a.limit > MAX_ROWS and not getattr(a, "duration", None) and (faults or not a.no_limit):
         raise ValueError("Blood page limit exceeded")
     lower, upper = bounds(a)
-    result = []
-    for row in db.execute("""SELECT * FROM events WHERE action IN
-            ('StatusNotification','FirmwareStatusNotification','DiagnosticsStatusNotification')
-            AND (? IS NULL OR charger_id=?) ORDER BY received_at DESC,id DESC""", (a.charger, a.charger)):
-        if not faults and a.transaction is not None and a.transaction != (row["transaction_id"] or None):
-            continue
-        at = instant(row["received_at"])
-        if (lower and at < lower) or (upper and at > upper):
-            continue
-        if item := classify(row, faults):
-            result.append(item)
-            if len(result) > MAX_ROWS:
-                raise ValueError("Blood page limit exceeded")
-            if len(result) == a.limit:
-                break
-    result.reverse()
+    # The immutable CLI connection is dedicated to this invocation. Bound
+    # SQLite work even when almost no rows pass the indexed filters.
+    ticks = iter(range(5000))
+    db.set_progress_handler(lambda: next(ticks, None) is None, 1000)
+    try:
+        result = latest(db, a, faults, lower, upper)
+    finally:
+        db.set_progress_handler(None, 0)
     if a.json:
         obj = {"faults": result} if faults else dict(schema="ocpp-csms/alert/v1", data=dict(alerts=result))
         print(json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
@@ -97,3 +89,49 @@ def diagnostics(db, a):
         if not all(line.isprintable() for line in lines):
             raise ValueError("invalid display value")
         print(*lines, sep="\n")
+
+
+def latest(db, a, faults, lower, upper):
+    clauses = ["action='StatusNotification'" if faults else
+               "action IN ('StatusNotification','FirmwareStatusNotification','DiagnosticsStatusNotification')"]
+    values = []
+    if a.charger is not None:
+        clauses.append("charger_id=?")
+        values.append(a.charger)
+    if not faults and a.transaction is not None:
+        clauses.append("transaction_id=? AND transaction_id<>0")
+        values.append(a.transaction)
+    # The native ledger writes UTC milliseconds. Classic fixtures use six
+    # fractional digits. Normalize both without SQLite floating point dates.
+    def utc_key(value):
+        return instant(value).isoformat(timespec="microseconds")
+
+    db.create_function("alert_utc", 1, utc_key, deterministic=True)
+    for operator, bound in ((">=", lower), ("<=", upper)):
+        if bound is not None:
+            clauses.append("alert_utc(received_at) " + operator + " ?")
+            values.append(bound.isoformat(timespec="microseconds"))
+    # Sort only keys, never wire or payload bytes. There is no time index
+    # on v2 snapshots. The VM budget also bounds misses during this sort.
+    sql = ("SELECT id, alert_utc(received_at) AS received FROM events WHERE "
+           + " AND ".join(clauses) + " ORDER BY received DESC, id DESC LIMIT 10001")
+    result = []
+    remaining = 16 * 1024 * 1024
+    for index, key in enumerate(db.execute(sql, values)):
+        if index == 10000:
+            raise ValueError("Blood diagnostic scan exceeds 10000 candidates")
+        row = db.execute("""SELECT id,received_at,charger_id,transaction_id,action,
+            CASE WHEN length(CAST(payload_json AS BLOB)) <= ? THEN payload_json END AS payload_json
+            FROM events WHERE id=?""", (min(65536, remaining), key["id"])).fetchone()
+        payload = row["payload_json"]
+        if not isinstance(payload, str):
+            raise ValueError("invalid or oversized diagnostic evidence")
+        remaining -= len(payload.encode())
+        if item := classify(row, faults):
+            result.append(item)
+            if len(result) > MAX_ROWS:
+                raise ValueError("Blood page limit exceeded")
+            if len(result) == a.limit:
+                break
+    result.reverse()
+    return result

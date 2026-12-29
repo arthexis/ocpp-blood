@@ -248,3 +248,22 @@ Median milliseconds on the synthetic fixture after adding 1,001 transactions:
 The larger copy had extra native-only evidence. No classic timing is
 available for that case. These are individual CI samples, with no claim
 about service latency, production throughput or hardware equivalence.
+
+### Sparse diagnostic reads
+
+Alerts and faults normalize receipt times to UTC microseconds for inclusive
+SQL filtering and order by instant then integer ID descending. This supports
+mixed precision and offsets. The reference stores canonical UTC text.
+The v2 ledger lacks a time index. SQLite may inspect more rows to rank keys
+but never sorts payloads. A five-million-instruction VM budget bounds this
+work. At most 10,000 scoped, in-window candidates are classified with 64 KiB
+per payload and 16 MiB total. A count stops once the newest matching set is
+complete. -N fails rather than returning a partial list on exhaustion.
+The sparse benchmark includes CLI startup. No route count change.
+
+The disposable reservation store authenticates clock, watermark and body
+together, even after expiry. An attacker restoring an entire earlier valid
+database can roll back all three. The HMAC does not detect that rollback.
+Production needs an independent trusted high-water mark or equivalent.
+The native observer verifies each accepted start register in start_meter_checks
+and each stop in meter_checks. Neither counter compares classic stored energy.

@@ -326,6 +326,12 @@ with tempfile.TemporaryDirectory() as work:
                  "energy", "energy -L", "energy --cp SIM -j", "energy --cp none", "energy -c 3 -j",
                  "energy --since 2026-01-07 --until 2026-01-07 -j", "energy -c 4 -j"):
         compare(args)
+    # Independent integer expectations, not just agreement between renderers.
+    for exe in (classic, blood):
+        energy_data = json.loads(run(exe, "energy --cp SIM -j"))["data"]
+        assert energy_data["summary"]["energy_wh"] == 1040  # 2540 - 1500
+        assert any(row["energy_wh"] == 2700 and row["power_w"] == 1650
+                   for row in energy_data["series"])  # 2.7 kWh and 1.3 kW + 350 W
     for args in ("energy -c -1", "energy --since invalid", "energy --since 2026-01-02 --until 2026-01-01", "cp"):
         assert run(classic, args, 2).splitlines()[-1] == run(blood, args, 2).splitlines()[-1], args
     for args in (f"txn explain {tx}", f"txn explain {open_id} -j",
@@ -431,6 +437,21 @@ with tempfile.TemporaryDirectory() as work:
         run(blood, args, 2)
     compare("alerts -n 2 -j")
     compare("alerts")
+    # Equal receive times across a page boundary. Use the same source IDs
+    # and microsecond UTC timestamps on both disposable copies.
+    tie = "2026-01-09T12:00:00.123456Z"
+    tied = []
+    for state in ("Downloaded", "DownloadFailed", "InstallationFailed", "DownloadFailed"):
+        append("FirmwareStatusNotification", {"status": state}, {"status": state})
+        ident = source.execute("SELECT max(id) FROM events").fetchone()[0]
+        for conn in (source, db):
+            conn.execute("UPDATE events SET received_at=? WHERE id=?", (tie, ident))
+            conn.commit()
+        tied.append(ident)
+    args = f"alerts --since 2026-01-09T13:00:00.123456+01:00 --until {tie} -n 2 -j"
+    compare(args)
+    assert [r["source_event_id"] for r in json.loads(run(blood, args))["data"]["alerts"]] == tied[-2:]
+    compare(f"alerts --since {tie} --until {tie} -N")
     # Classic defaults differ: 200 events, 100 classified alerts.
     for _ in range(201):
         append("Heartbeat", {}, {})
@@ -598,6 +619,35 @@ with tempfile.TemporaryDirectory() as work:
     add_failures(1000, 1001)
     refused("events -N --cp LIMIT -j")
     refused("alerts -N --cp LIMIT -j", "Blood page limit exceeded")
+    def sparse(start, end):
+        db.executemany("""INSERT INTO events VALUES(NULL,?,'SPARSE','session',
+            'FirmwareStatusNotification',?,NULL,?,'[]')""",
+            ((at, str(i), json.dumps({"status": "DownloadFailed" if i == 0 else "Downloaded"}))
+             for i in range(start, end)))
+        db.commit()
+    sparse(0, 10000)
+    for _ in range(5):
+        result = run(blood, "alerts --cp SPARSE -j -n 1")
+        assert len(json.loads(result)["data"]["alerts"]) == 1
+    print("sparse-alert-ms n=5 rows=10000", round(statistics.median(times[blood][-5:]), 2))
+    sparse(10000, 10001)
+    refused("alerts --cp SPARSE -j -n 1", "10000 candidates")
+    refused("alerts --cp SPARSE -N -j", "10000 candidates")
+    # New matches above a long uninteresting tail, tied down to microseconds.
+    db.execute("UPDATE events SET received_at='2025-01-01T00:00:00.000Z' WHERE charger_id='SPARSE'")
+    for stamp in ("2026-01-01T12:00:00.125Z", "2026-01-01T13:00:00.125000+01:00"):
+        db.execute("""INSERT INTO events VALUES(NULL,?,'SPARSE','session',
+            'StatusNotification',?,NULL,?,'[]')""",
+            (stamp, stamp, json.dumps(dict(status="Faulted", connectorId=1, errorCode="InternalError"))))
+    newest = db.execute("SELECT max(id) FROM events").fetchone()[0]
+    db.commit()
+    def sparse_ids(flags):
+        obj = json.loads(run(blood, "alerts --cp SPARSE -j " + flags))
+        return [r["source_event_id"] for r in obj["data"]["alerts"]]
+    assert sparse_ids("-n 1") == [newest]
+    assert sparse_ids("-N --since 2026-01-01T07:00:00.125-05:00 --until 2026-01-01T12:00:00.125Z") == [newest-1, newest]
+    assert sparse_ids("-N --since 2026-01-01T12:00:00.125001Z") == []
+    refused("alerts --cp SPARSE -N -j", "10000 candidates")
     source.close()
     db.close()
     # Design gate for a future native reservation projection. Only classic

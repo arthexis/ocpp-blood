@@ -15,7 +15,7 @@ void configure_rfid(const string&, bool);
 namespace {
 using Key = std::pair<string, int64_t>;
 std::map<Key, int64_t> ids;
-int seen, matched, different, unmapped, unsupported, energy_checks;
+int seen, matched, different, unmapped, unsupported, energy_checks, start_checks;
 
 string query(const char* sql, const string& record) {
     Statement st(sql);
@@ -87,6 +87,15 @@ void replay(const string& line) {
             };
             auto a = tx(expected), b = tx(actual);
             require(a>0 && b>0);
+            Statement start_meter(R"SQL(SELECT count(*) FROM transactions
+                WHERE charger_id=?1 AND transaction_id=?2
+                AND json_type(?3,'$[3].meterStart')='integer'
+                AND meter_start=json_extract(?3,'$[3].meterStart'))SQL");
+            start_meter.bind(1,cp);
+            start_meter.bind(2,static_cast<int64_t>(b));
+            start_meter.bind(3,raw);
+            if (start_meter.scalar()!="1") { ++different; return; }
+            ++start_checks;
             for (const auto& [key,id] : ids)
                 if (id==b && key!=Key(cp,a)) { ++different; return; }
             if (ids.emplace(Key(cp,a),b).first->second!=b) { ++different; return; }
@@ -105,6 +114,7 @@ void replay(const string& line) {
     if (action=="StopTransaction" && query("SELECT ?1->>0",actual)=="3") {
         Statement check_meter(R"SQL(SELECT count(*) FROM transactions
             WHERE charger_id=?1 AND transaction_id=json_extract(?2,'$[3].transactionId')
+            AND json_type(?2,'$[3].meterStop')='integer'
             AND meter_stop=json_extract(?2,'$[3].meterStop') AND state='stopped')SQL");
         check_meter.bind(1,cp);
         check_meter.bind(2,raw);
@@ -197,6 +207,7 @@ int main(int argc, char** argv) {
     std::cout << "{\"seen\":" << seen << ",\"matched\":" << matched
               << ",\"different\":" << different << ",\"unmapped\":" << unmapped
               << ",\"unsupported\":" << unsupported << ",\"meter_checks\":" << energy_checks
+              << ",\"start_meter_checks\":" << start_checks
               << ",\"peak_kib\":" << peak << ",\"cpu_us\":" << micros << "}" << std::endl;
     return different || unmapped || unsupported ? 1 : 0;
 }

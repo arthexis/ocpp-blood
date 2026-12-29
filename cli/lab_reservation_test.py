@@ -28,6 +28,14 @@ def check(rows, classic, reject):
         reject(publish, 1, now, rows, reader)
         assert publish(1, now, rows) == "applied"
         store = reopen()
+        def tamper(sql):
+            with closing(store.connect()) as db:
+                db.execute(sql)
+                reject(store.restore, db, now)
+                db.rollback()
+        for sql in ("UPDATE state SET body='[]'", "UPDATE state SET captured=0",
+                    "UPDATE state SET last=0", "DELETE FROM guard"):
+            tamper(sql)
         for args in (cmd, "reserve -j", "reserve 1 -j", "reserve --cp SIM -j"):
             assert read(args) == classic(args)
         reject(read, cmd, writer)
@@ -55,6 +63,7 @@ def check(rows, classic, reject):
         store = reopen()
         reject(read, cmd)
         reject(publish, 2, now, resolved)
+        tamper("UPDATE state SET seq=0")
         with closing(store.connect()) as db, db:
             assert db.execute("SELECT seq,captured,body,mac FROM state").fetchone() == (2,None,None,None)
             db.execute("PRAGMA user_version=2")
