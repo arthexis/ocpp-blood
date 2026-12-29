@@ -72,9 +72,12 @@ overlapping phases. Compare only against a matching Python OCPP_TOTAL and
 OCPP_PHASES pair with equivalent scope. The documented Python x86-64 warm
 release-preparation experiment is not such a pair.
 
-CI syntax checks the canary play and runs only fixture.yml with temporary
+CI syntax checks the canary play and runs fixture.yml with temporary
 native CI candidate bytes and an inert incumbent, successful upgrade, rollback and digest rejection. It does not
-exercise the real machine guard, SSH, systemd or production credentials.
+exercise a real machine identity, SSH, systemd or production credentials.
+
+test_guard.py runs guard.yml with local synthetic systemctl responses and
+temporary paths. Check both modes and reject swapped modes and ABB PID drift.
 
 ## Release binding and uncertain state
 
@@ -121,3 +124,11 @@ host. Do not treat them as #443 or #444 receipts. Neither a three-byte
 localhost Ansible fixture nor a dormant reader upgrade measures a controller
 handoff. A valid comparison needs run identifiers, matching operation and
 cache/network conditions, monotonic phase receipts and actual artifact sizes.
+
+[Historical ABB Python activation](https://github.com/arthexis/ocpp-csms/issues/382#issuecomment-7227940998)
+recorded 5.583 s critical handoff, without a matching total. A later
+[002 Python run](https://github.com/arthexis/ocpp-csms/issues/428#issuecomment-7980601429)
+recorded 90 s stage on retry, 130 s activation including 8.960 s recovery.
+The first dependency resolution timed out. Neither establishes how long
+a standalone reader swap should take. Compare controller handoff only if
+it occurred. Record idle waiting and natural traffic separately.
