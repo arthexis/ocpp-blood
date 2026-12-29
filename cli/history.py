@@ -83,7 +83,57 @@ def select(db, a):
     if a.active:
         clauses.append("state='open'")
     scope = "SELECT * FROM transactions WHERE " + " AND ".join(clauses)
-    rows = bounded(db.execute(scope, values))
+    windowed = lower is not None or upper is not None
+    scan_limit = 10000 if windowed else MAX_ROWS
+    budget = scan_limit
+    complete = a.active or a.no_limit
+    take = 1 if a.last else MAX_ROWS if complete else a.limit or 20
+    selected = []
+    remaining_meters = budget
+    remaining_bytes = 16 * 1024 * 1024
+    # Stream one ordered SQLite cursor. Never restart at OFFSET or prune
+    # by start time: a later meter can move an old transaction into range.
+    cursor = db.execute(scope + " ORDER BY transaction_id LIMIT ?", [*values, budget + 1])
+    while rows := cursor.fetchmany(128):
+        budget -= len(rows)
+        if budget < 0:
+            raise ValueError(f"Blood snapshot query exceeds {scan_limit} rows")
+        items = page_items(rows, a)
+        # Drive the join from this page so the native (charger, tx, id)
+        # history index can seek to each transaction independently.
+        meters = db.execute(f"""SELECT e.charger_id,e.transaction_id,e.received_at,
+            CASE WHEN length(CAST(e.payload_json AS BLOB)) <= ? THEN e.payload_json END AS payload_json
+            FROM ({scope} AND transaction_id BETWEEN ? AND ?) t CROSS JOIN events e
+            WHERE e.charger_id=t.charger_id AND e.transaction_id=t.transaction_id
+              AND e.action='MeterValues' ORDER BY t.transaction_id,e.id LIMIT ?""",
+            [remaining_bytes, *values, rows[0]["transaction_id"], rows[-1]["transaction_id"], remaining_meters + 1])
+        for r in meters:
+            remaining_meters -= 1
+            if remaining_meters < 0:
+                raise ValueError(f"Blood snapshot query exceeds {scan_limit} rows")
+            if r["payload_json"] is None:
+                raise ValueError("Blood meter payload budget exceeded")
+            remaining_bytes -= len(r["payload_json"].encode("utf-8"))
+            if remaining_bytes < 0:
+                raise ValueError("Blood meter payload budget exceeded")
+            item = items[(r["charger_id"], r["transaction_id"])]
+            entries = [] if a.json and a.receive_time else json.loads(r["payload_json"]).get("meterValue", [])
+            if not a.json:
+                item.setdefault("meters", []).append((r["received_at"], entries))
+            stamps = [r["received_at"]] if a.receive_time else [m["timestamp"] for m in entries]
+            for value in stamps:
+                item["last_activity_at"] = max(item["last_activity_at"], instant(value))
+        selected.extend(item for item in items.values()
+                        if (not lower or lower <= item["last_activity_at"])
+                        and (not upper or upper >= item["last_activity_at"]))
+        if complete and not a.last and len(selected) > MAX_ROWS:
+            raise ValueError("Blood snapshot query exceeds 1000 rows")
+        selected.sort(key=lambda item: (item["last_activity_at"], item["id"]), reverse=True)
+        del selected[take:]
+    return selected
+
+
+def page_items(rows, a):
     items = {}
     for r in rows:
         start = r["start_received_at"] if a.receive_time else r["started_at"]
@@ -95,27 +145,7 @@ def select(db, a):
             rfid=r["id_tag"], state=r["state"], active=r["state"] == "open",
             started_at=start, stopped_at=stop, meter_start_wh=r["meter_start"],
             meter_stop_wh=r["meter_stop"], energy_wh=energy, last_activity_at=stamp)
-    if items:
-        meters = db.execute(f"""SELECT e.* FROM events e JOIN ({scope}) t
-            ON t.charger_id=e.charger_id AND t.transaction_id=e.transaction_id
-            WHERE e.action='MeterValues' ORDER BY e.id""", values)
-        for r in bounded(meters):
-            item = items.get((r["charger_id"], r["transaction_id"]))
-            if not item:
-                continue
-            if not a.json:
-                item.setdefault("meters", []).append((r["received_at"], json.loads(r["payload_json"]).get("meterValue", [])))
-            stamps = [r["received_at"]] if a.receive_time else [
-                m["timestamp"] for m in json.loads(r["payload_json"]).get("meterValue", [])]
-            for value in stamps:
-                item["last_activity_at"] = max(item["last_activity_at"], instant(value))
-    selected = [item for item in items.values()
-                if (not lower or lower <= item["last_activity_at"])
-                and (not upper or upper >= item["last_activity_at"])]
-    selected.sort(key=lambda item: (item["last_activity_at"], item["id"]), reverse=True)
-    if a.last:
-        return selected[:1]
-    return selected if a.active or a.no_limit else selected[:a.limit or 20]
+    return items
 
 
 def transactions(db, a, render):

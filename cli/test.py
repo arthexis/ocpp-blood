@@ -501,10 +501,43 @@ with tempfile.TemporaryDirectory() as work:
                        ((at, action, f"extra-{action}-{batch}-{i}", ident, '{}') for i in range(count)))
         db.commit()
 
-    def refused(args):
+    def refused(args, message="exceeds 1000 rows"):
         result = subprocess.run([blood, "--data-dir", str(paths[blood]), *args.split()],
                                 capture_output=True, text=True, timeout=10)
-        assert result.returncode == 2 and not result.stdout and "exceeds 1000 rows" in result.stderr
+        assert result.returncode == 2 and not result.stdout and message in result.stderr
+
+    # More than seven internal pages, with equal activities spanning pages.
+    for index in range(1001):
+        port = 100 + index
+        when = ("2026-03-02T00:00:00Z" if index == 1000 else
+                "2026-03-01T23:59:59Z" if index == 0 else "2026-03-01T00:00:00Z")
+        key = store.commit_start("SIM", dict(connector_id=port, id_tag="WINDOW",
+                                            meter_start=1500, timestamp=when))
+        received_at = mirror("StartTransaction", key, dict(connectorId=port, idTag="WINDOW",
+                                                           meterStart=1500, timestamp=when))
+        db.execute("""INSERT INTO transactions(transaction_id, charger_id, start_identity,
+            connector_id,id_tag,meter_start,started_at,start_received_at,state,last_activity_at)
+            VALUES(?,'SIM',?,?,'WINDOW',1500,?,?,'open',?)""",
+            (key, str(key), port, when, received_at, received_at))
+    db.commit()
+    for args in ("txn --at 2026-03-01 -n 7 -j", "txn --at 2026-03-02 -N",
+                 "txn --at 2026-03-01 --last -j", "txn --at 2026-01-06 -N -j",
+                 "txn --since 2026-03-01 --until 2026-03-01 -n 2 -j",
+                 "txn --between 2026-03-02T01:00:00+01:00 2026-03-02T00:00:00Z -N -j",
+                 "txn --rfid WINDOW --until 2025-01-01 -N -j",
+                 "txn --since 2000-01-01 -T --last -j"):
+        compare(args)
+    assert len(json.loads(run(blood, "txn --at 2026-03-01 -N -j"))["data"]["transactions"]) == 1000
+    refused("txn --rfid WINDOW --since 2026-03-01 -N -j")
+    refused("txn --rfid WINDOW -n 1 -j")
+
+    # End-to-end startup and query medians, not server throughput.
+    for label, args in (("sparse", "txn -c 1100 --at 2026-03-02 -j"),
+                        ("dense", "txn --at 2026-03-01 -n 7 -j")):
+        for _ in range(5):
+            compare(args)
+        print("window-ms", label, "n=5 classic/blood",
+              *(round(statistics.median(times[exe][-5:]), 2) for exe in (classic, blood)))
 
     overflow("Heartbeat")
     refused(f"txn {ident} --events")
@@ -515,6 +548,23 @@ with tempfile.TemporaryDirectory() as work:
     refused("txn -c 30 -N -j")
     compare("txn -c 3 -N -j")
     compare(f"txn {open_id} -j")
+    # Native-only scan budgets, including an empty time window. Even -n 1
+    # must not return a provisional result before all pages are inspected.
+    overflow("MeterValues", 2, 8999)
+    compare("txn -c 30 --at 2026-02-01 -n 1 -j")
+    overflow("MeterValues", 3, 1)
+    refused("txn -c 30 --at 2026-02-01 -n 1 -j", "exceeds 10000 rows")
+    db.executemany("""INSERT INTO transactions(charger_id,start_identity,connector_id,
+        id_tag,meter_start,started_at,start_received_at,state,last_activity_at)
+        VALUES('SIM',?,?,'WINDOW',1500,?,?,'open',?)""",
+        ((f"budget-{i}", 2000+i, when, at, at) for i in range(9000)))
+    db.commit()
+    refused("txn --rfid WINDOW --at 2025-01-01 -n 1 -j", "exceeds 10000 rows")
+    for _ in range(5):
+        out = run(blood, "txn -c 1100 --at 2026-03-02 -j")
+        assert len(json.loads(out)["data"]["transactions"]) == 1
+    print("window-ms native sparse n=5 rows", db.execute("SELECT count(*) FROM transactions").fetchone()[0],
+          "median", round(statistics.median(times[blood][-5:]), 2))
     source.close()
     db.close()
     # Design gate for a future native reservation projection. Only classic
