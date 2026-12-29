@@ -506,6 +506,31 @@ with tempfile.TemporaryDirectory() as work:
                                 capture_output=True, text=True, timeout=10)
         assert result.returncode == 2 and not result.stdout and "exceeds 1000 rows" in result.stderr
 
+    # More than seven internal pages, with equal activities spanning pages.
+    for index in range(1001):
+        port = 100 + index
+        when = ("2026-03-02T00:00:00Z" if index == 1000 else
+                "2026-03-01T23:59:59Z" if index == 0 else "2026-03-01T00:00:00Z")
+        key = store.commit_start("SIM", dict(connector_id=port, id_tag="WINDOW",
+                                            meter_start=1500, timestamp=when))
+        received_at = mirror("StartTransaction", key, dict(connectorId=port, idTag="WINDOW",
+                                                           meterStart=1500, timestamp=when))
+        db.execute("""INSERT INTO transactions(transaction_id, charger_id, start_identity,
+            connector_id,id_tag,meter_start,started_at,start_received_at,state,last_activity_at)
+            VALUES(?,'SIM',?,?,'WINDOW',1500,?,?,'open',?)""",
+            (key, str(key), port, when, received_at, received_at))
+    db.commit()
+    for args in ("txn --at 2026-03-01 -n 7 -j", "txn --at 2026-03-02 -N",
+                 "txn --at 2026-03-01 --last -j", "txn --at 2026-01-06 -N -j",
+                 "txn --since 2026-03-01 --until 2026-03-01 -n 2 -j",
+                 "txn --between 2026-03-02T01:00:00+01:00 2026-03-02T00:00:00Z -N -j",
+                 "txn --rfid WINDOW --until 2025-01-01 -N -j",
+                 "txn --since 2000-01-01 -T --last -j"):
+        compare(args)
+    assert len(json.loads(run(blood, "txn --at 2026-03-01 -N -j"))["data"]["transactions"]) == 1000
+    refused("txn --rfid WINDOW --since 2026-03-01 -N -j")
+    refused("txn --rfid WINDOW -n 1 -j")
+
     overflow("Heartbeat")
     refused(f"txn {ident} --events")
     overflow("MeterValues")

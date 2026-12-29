@@ -1,4 +1,4 @@
-# Offline command compatibility v15 (partial, #14)
+# Offline command compatibility v16 (partial, #14)
 
 Reference [classic #451](https://github.com/arthexis/ocpp-csms/tree/6e327d8d8cfa8a7b9b6ac7adf26d180aafcda56d/src/ocpp_csms/cli).
 [matrix.json](matrix.json) inventories 79 parser paths including root,
@@ -203,9 +203,23 @@ offline reads or catalog paths, 2 simulation only, 4 help and 49 help only.
 The [lab overlay](lab-matrix-v1.json) counts 24/7/4/44. No new route.
 
 txn -N and --no-limit preserve the classic default override, including
-filters and --last. The CLI refuses results it cannot fully evaluate within
+filters and --last. Without time bounds the CLI refuses results it cannot fully evaluate within
 1000 candidate transactions and 1000 matching MeterValues events before
 time filtering. Charger, transaction, connector, tag and active filters apply
 before the meter cap. Detail --events refuses timelines over 1000 rows
 instead of silently returning a prefix. These reads use sealed Blood
 snapshots. Historical configuration still requires separate lab evidence.
+
+## v16 time windows
+
+For txn with an explicit time window, the sealed snapshot reader processes
+128 candidates at a time in transaction ID order. It computes activity
+before applying inclusive bounds, then keeps the requested newest results
+by activity and descending ID. Receive-time mode uses recorded arrival
+times. No new public cursor or default limit. A window may inspect up to
+10,000 scoped transactions and 10,000 scoped meter events. Across both
+modes the meter JSON budget is 16 MiB and output is capped at 1,000.
+Incomplete all-results requests and exhausted budgets fail before output.
+
+Of 79 public paths, 22 are partial offline reads, 2 static catalog,
+2 simulation only, 4 functional help and 49 help only. No new path.
