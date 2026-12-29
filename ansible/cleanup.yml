@@ -1,0 +1,20 @@
+---
+- name: Verify current installed digest before finalizing
+  ansible.builtin.include_tasks: verify.yml
+  vars:
+    desired_sha: "{{ candidate_sha }}"
+- name: Verify retained backup
+  ansible.builtin.stat:
+    path: "{{ shadow_dir }}/.upgrade/previous"
+    checksum_algorithm: sha256
+  register: retained
+  failed_when: not retained.stat.isreg or retained.stat.nlink != 1 or retained.stat.checksum != previous_sha
+- name: Finalize by a single rename preserving backup and refusing existing destinations
+  ansible.builtin.command:
+    argv: [mv, -T, --no-clobber, --, "{{ shadow_dir }}/.upgrade", "{{ shadow_dir }}/.previous-{{ previous_sha }}"]
+- name: Inspect active lock after rename
+  ansible.builtin.stat:
+    path: "{{ shadow_dir }}/.upgrade"
+    follow: false
+  register: lock_after
+  failed_when: lock_after.stat.exists
