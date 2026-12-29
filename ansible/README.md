@@ -68,3 +68,28 @@ the observed live digest, backup and both directories. The play refuses
 re-entry on either marker or an unexpected incumbent. Unknown bytes require
 manual review. Do not infer success or rollback from task status. No task
 removes a production lock or backup automatically after a failure.
+
+## One-shot observation and rearm boundary
+
+The [classic #447 server](https://github.com/arthexis/ocpp-csms/blob/ed1097bdc1dfbba423096bb77f7d4f5ab9fc0507/src/ocpp_csms/server.py#L94-L98)
+creates the trial during server construction. Its [worker](https://github.com/arthexis/ocpp-csms/blob/ed1097bdc1dfbba423096bb77f7d4f5ab9fc0507/src/ocpp_csms/transaction_shadow.py#L74-L122)
+claims the ticket exclusively, sends once, returns at DISARMED_SENT and
+sets finished. Restarting the reader, touching arm or reconnecting a charger
+cannot create another worker in that process. Preserve claimed and all receipts.
+To observe a future transaction on that revision, obtain separate approval
+for an idle controller maintenance window, fresh trial directory and one
+new ticket after PID and watcher checks. Require no open charge, recovery
+and rollback readiness, unchanged authorization policy and healthy classic
+before any arming. A no-restart alternative needs a separately reviewed
+controller design for authenticated trial creation. This play does neither.
+
+## Historical comparison boundary
+
+[Python #440](https://github.com/arthexis/ocpp-csms/issues/440) reports
+two earlier 003 field samples. Stage 114.5 / 124.2 s, activation
+171.5 / 196.6 s, verified stop-to-recovery 12.220 / 10.243 s.
+Handoff overlaps activation. These are different operations on another
+host. Do not treat them as #443 or #444 receipts. Neither a three-byte
+localhost Ansible fixture nor a dormant reader upgrade measures a controller
+handoff. A valid comparison needs run identifiers, matching operation and
+cache/network conditions, monotonic phase receipts and actual artifact sizes.

@@ -63,7 +63,15 @@
       rescue:
         - name: Require lock detection
           ansible.builtin.assert:
-            that: ansible_failed_task.name == 'Inspect active lock after rename'
+            that: >-
+              ansible_failed_task.name in ['Inspect active lock after rename',
+              'Finalize by a single rename preserving backup and refusing existing destinations']
+        - name: Verify previous bytes remain inside the retained lock
+          ansible.builtin.stat:
+            path: "{{ shadow_dir }}/.upgrade/previous"
+            checksum_algorithm: sha256
+          register: inside_lock
+          failed_when: not inside_lock.stat.isreg or inside_lock.stat.checksum != previous_sha
         - name: Confirm retained candidate
           ansible.builtin.include_tasks: reconcile.yml
     - name: health | Verify
