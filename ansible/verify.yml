@@ -1,0 +1,11 @@
+---
+- name: Require exact digest and safe file metadata
+  ansible.builtin.stat:
+    path: "{{ shadow_live }}"
+    follow: false
+    checksum_algorithm: sha256
+  register: installed
+  failed_when: >-
+    not installed.stat.isreg or installed.stat.nlink != 1 or
+    installed.stat.uid != directory.stat.uid or installed.stat.mode != '0755' or
+    installed.stat.checksum != desired_sha

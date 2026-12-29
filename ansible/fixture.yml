@@ -1,0 +1,120 @@
+---
+- name: Exercise file operations exclusively inside a private disposable directory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: admission | Create private lab
+      ansible.builtin.tempfile:
+        state: directory
+      register: tmp
+    - name: admission | Derive fixture names
+      ansible.builtin.set_fact:
+        shadow_dir: "{{ tmp.path }}"
+        shadow_live: "{{ tmp.path }}/reader"
+        candidate_file: "{{ tmp.path }}/approved"
+        candidate_sha: "{{ 'new' | hash('sha256') }}"
+        previous_sha: "{{ 'old' | hash('sha256') }}"
+    - name: admission | Read directory owner
+      ansible.builtin.stat:
+        path: "{{ shadow_dir }}"
+      register: directory
+    - name: admission | Prepare stage
+      ansible.builtin.file:
+        path: "{{ shadow_dir }}/.upgrade"
+        state: directory
+        mode: '0700'
+    - name: admission | Prepare synthetic artifacts
+      ansible.builtin.copy:
+        content: "{{ item.value }}"
+        dest: "{{ item.path }}"
+        mode: '0755'
+      loop:
+        - {path: "{{ shadow_live }}", value: old}
+        - {path: "{{ candidate_file }}", value: new}
+    - name: transfer | Stage
+      ansible.builtin.include_tasks: stage.yml
+    - name: install | Upgrade
+      ansible.builtin.include_tasks: replace.yml
+    # No registered mv result. Simulate loss of acknowledgement at this boundary.
+    - name: install | Inject post-rename interruption
+      block:
+        - name: Simulate transport loss
+          ansible.builtin.fail:
+            msg: No rename acknowledgement
+      rescue:
+        - name: rollback | Reconcile active digest from disk only
+          ansible.builtin.include_tasks: reconcile.yml
+        - name: Require proven candidate
+          ansible.builtin.assert:
+            that: observed.stat.checksum == candidate_sha
+    - name: cleanup | Force destination conflict
+      ansible.builtin.file:
+        path: "{{ shadow_dir }}/.previous-{{ previous_sha }}"
+        state: directory
+        mode: '0700'
+    - name: cleanup | Inject cleanup failure
+      block:
+        - name: Attempt actual finalization
+          ansible.builtin.include_tasks: cleanup.yml
+        - name: Unexpected cleanup success
+          ansible.builtin.fail:
+            msg: Existing recovery directory was not respected
+      rescue:
+        - name: Require lock detection
+          ansible.builtin.assert:
+            that: >-
+              ansible_failed_task.name in ['Inspect active lock after rename',
+              'Finalize by a single rename preserving backup and refusing existing destinations']
+        - name: Verify previous bytes remain inside the retained lock
+          ansible.builtin.stat:
+            path: "{{ shadow_dir }}/.upgrade/previous"
+            checksum_algorithm: sha256
+          register: inside_lock
+          failed_when: not inside_lock.stat.isreg or inside_lock.stat.checksum != previous_sha
+        - name: Confirm retained candidate
+          ansible.builtin.include_tasks: reconcile.yml
+    - name: health | Verify
+      ansible.builtin.include_tasks: verify.yml
+      vars:
+        desired_sha: "{{ candidate_sha }}"
+    - name: rollback | Restore and verify
+      ansible.builtin.include_tasks: restore.yml
+    - name: transfer | Refuse bytes that differ from the approved manifest
+      block:
+        - name: transfer | Corrupt the disposable input
+          ansible.builtin.copy:
+            content: mismatch
+            dest: "{{ candidate_file }}"
+            mode: '0755'
+        - name: transfer | Run actual staging guard
+          ansible.builtin.include_tasks: stage.yml
+        - name: Unexpected acceptance
+          ansible.builtin.fail:
+            msg: Digest guard failed
+      rescue:
+        - name: Require failure at candidate verification
+          ansible.builtin.assert:
+            that: ansible_failed_task.name == 'Verify staged candidate'
+        - name: health | Verify unchanged incumbent
+          ansible.builtin.include_tasks: verify.yml
+          vars:
+            desired_sha: "{{ previous_sha }}"
+    - name: cleanup | Remove only the empty lab conflict
+      ansible.builtin.command:
+        argv: [rmdir, "{{ shadow_dir }}/.previous-{{ previous_sha }}"]
+    - name: transfer | Restore known lab candidate
+      ansible.builtin.copy:
+        content: new
+        dest: "{{ candidate_file }}"
+        mode: '0755'
+    - name: transfer | Restage
+      ansible.builtin.include_tasks: stage.yml
+    - name: install | Repeat after verified lab restore
+      ansible.builtin.include_tasks: replace.yml
+    - name: cleanup | Test successful finalization
+      ansible.builtin.include_tasks: cleanup.yml
+    - name: cleanup | Remove the synthetic fixture
+      ansible.builtin.file:
+        path: "{{ tmp.path }}"
+        state: absent

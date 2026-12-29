@@ -1,0 +1,14 @@
+---
+- name: Verify previous bytes before restoring
+  ansible.builtin.stat:
+    path: "{{ shadow_dir }}/.upgrade/previous"
+    checksum_algorithm: sha256
+  register: rollback
+  failed_when: not rollback.stat.isreg or rollback.stat.checksum != previous_sha
+- name: Restore previous bytes atomically
+  ansible.builtin.command:
+    argv: [mv, -T, --, "{{ shadow_dir }}/.upgrade/previous", "{{ shadow_live }}"]
+- name: Verify restored reader
+  ansible.builtin.include_tasks: verify.yml
+  vars:
+    desired_sha: "{{ previous_sha }}"
