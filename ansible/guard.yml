@@ -19,11 +19,26 @@
     - {unit: ocpp-blood-shadow.service, key: TasksMax, value: '8'}
     - {unit: ocpp-blood-shadow.service, key: PrivateNetwork, value: 'yes'}
     - {unit: ocpp-blood-shadow.service, key: Restart, value: 'no'}
+    - {unit: ocpp-blood-shadow.service, key: User, value: ocpp-shadow}
+    - {unit: ocpp-blood-shadow.service, key: Group, value: ocpp-shadow-feed}
+    - {unit: ocpp-blood-shadow.service, key: Result, value: success}
+- name: Confirm ABB Reports remains running with the same PIDs
+  ansible.builtin.command: systemctl show {{ item.item }} -p MainPID --value
+  register: current_report
+  changed_when: false
+  failed_when: current_report.rc != 0 or current_report.stdout != item.stdout
+  loop: "{{ reports.results if inventory_hostname == 'ocpp-abb-1' else [] }}"
+  loop_control:
+    label: "{{ item.item }}"
 - name: Require reviewed executable path and live mode
   ansible.builtin.command: systemctl show ocpp-blood-shadow.service -p ExecStart --value
   register: invocation
   changed_when: false
-  failed_when: invocation.rc != 0 or 'argv[]=/opt/ocpp-blood-shadow/ocpp-shadow --live ;' not in invocation.stdout
+  failed_when: >-
+    invocation.rc != 0 or
+    ('path=/opt/ocpp-blood-shadow/ocpp-shadow ; argv[]=/opt/ocpp-blood-shadow/ocpp-shadow ' ~
+    ('--live-absent-v1' if inventory_hostname == 'ocpp-abb-1' else '--live') ~
+    ' ;') not in invocation.stdout or invocation.stdout.count('argv[]=') != 1
 - name: Reject pending ticket or pending FIFO handoff
   ansible.builtin.stat:
     path: "/run/ocpp-shadow-arm/{{ item }}"

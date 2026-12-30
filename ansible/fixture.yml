@@ -32,6 +32,20 @@
       loop:
         - {path: "{{ shadow_live }}", value: old}
         - {path: "{{ candidate_file }}", value: new}
+    - name: admission | Use a private copy of the native CI build
+      ansible.builtin.copy:
+        src: "{{ lab_build }}"
+        dest: "{{ candidate_file }}"
+        mode: '0755'
+      when: lab_build is defined
+    - name: admission | Measure lab build
+      ansible.builtin.stat:
+        path: "{{ candidate_file }}"
+        checksum_algorithm: sha256
+      register: measured
+    - name: admission | Pin lab digest
+      ansible.builtin.set_fact:
+        candidate_sha: "{{ measured.stat.checksum }}"
     - name: transfer | Stage
       ansible.builtin.include_tasks: stage.yml
     - name: install | Upgrade
@@ -108,6 +122,13 @@
         content: new
         dest: "{{ candidate_file }}"
         mode: '0755'
+      when: lab_build is not defined
+    - name: transfer | Restore native build
+      ansible.builtin.copy:
+        src: "{{ lab_build }}"
+        dest: "{{ candidate_file }}"
+        mode: '0755'
+      when: lab_build is defined
     - name: transfer | Restage
       ansible.builtin.include_tasks: stage.yml
     - name: install | Repeat after verified lab restore
