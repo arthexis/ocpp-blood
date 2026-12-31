@@ -60,7 +60,7 @@
  "rfid edit": "help only",
  "rfid export": "help only",
  "rfid report": "tagged only",
- "rfid version": "help only",
+ "rfid version": "simulation only",
  "serve": "help only",
  "start": "help only",
  "status": "snapshot",

@@ -58,4 +58,15 @@ def compare_local(view, now, reject):
         reject(view.publish, p.LOCAL, p.SCOPE, 2, now, rows + rows)
         view.publish(p.LOCAL, p.SCOPE, 2, now, rows)
         compare()
-        print("Local diagnostic metadata: 12 classic/Blood comparisons passed")
+        from ocpp_csms import diagnostic_upload as local
+        local.record_response(root, tokens[0], {})
+        local.mark_timeout(root, tokens[1])
+        updated = ((dates[0], "acknowledged", None, (), ()),
+                   (dates[1], "response_unconfirmed", None, (), ()))
+        view.publish(p.LOCAL, p.SCOPE, 3, now, updated)
+        compare()
+        reject(view.publish, p.LOCAL, p.SCOPE, 4, now,
+               ((now, "acknowledged", "private", (), ()),))
+        reject(view.publish, p.LOCAL, p.SCOPE, 4, now,
+               ((now, "response_unconfirmed", None, ("file",), ()),))
+        print("Local diagnostic metadata: 18 classic/Blood comparisons passed")

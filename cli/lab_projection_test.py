@@ -18,13 +18,15 @@ def check():
     from collections import Counter
     matrix = json.loads(Path(__file__).with_name("matrix.json").read_text())
     lab = {k: v["support"] for k, v in matrix.items()}
-    for route in ("reserve", "diagnose list", "diagnose status", "diagnose show", "diagnose receipt"):
+    for route in ("rfid version", "reserve", "diagnose list", "diagnose status", "diagnose show", "diagnose receipt"):
         assert lab[route] == "help only"
         lab[route] = "simulation only"
     assert lab == json.loads(Path(__file__).with_name("lab-matrix-v1.json").read_text())
     assert len(lab) == 79
     counts = Counter(lab.values())
-    assert (counts["simulation only"], counts["help"], counts["help only"]) == (7, 4, 44)
+    assert (counts["simulation only"], counts["help"], counts["help only"]) == (8, 4, 43)
+    from lab_version_test import check_version
+    check_version()
     clock = 1800000000
     v = p.ProjectionV1(lambda: clock)
 
