@@ -26,6 +26,15 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends libboost1.83-dev libsqlite3-dev
           fi
+      - name: Report Bookworm package drift on ARM64
+        if: matrix.arch == 'arm64'
+        run: |
+          docker run --rm -v "$PWD:/src:ro" debian@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c bash -euc '
+            apt-get -qq update
+            apt-get -qq install --no-install-recommends -y g++ libsqlite3-dev libboost-dev libssl-dev > /dev/null
+            dpkg-query -W > /tmp/packages
+            diff -u /src/shadow/bookworm-arm64.lock /tmp/packages
+          '
       - run: bash ci.sh ${{ matrix.arch }}
         env:
           SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
