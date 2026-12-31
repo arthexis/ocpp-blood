@@ -12,7 +12,7 @@
       - shadow_live == '/opt/ocpp-blood-shadow/ocpp-shadow'
       - previous_sha != candidate_sha
       - shadow_run | int > 0
-- name: transfer | Verify current main push and signed platform artifact provenance on controller
+- name: transfer | Verify manual replay on current main and signed platform artifact provenance on controller
   ansible.builtin.command:
     argv: [python3, -B, "{{ playbook_dir }}/verify_release.py", "{{ shadow_commit }}",
            "{{ shadow_run }}", "{{ candidate_sha }}", "{{ candidate_file }}",

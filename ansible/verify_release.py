@@ -36,7 +36,7 @@ def verify(head, number, expected, candidate, fetch=api, *, node="gway-002"):
     require(fetch("commits/main")["sha"] == head)
     run = fetch(f"actions/runs/{number}")
     require(run["repository"]["full_name"] == REPO and run["id"] == number
-            and run["workflow_id"] == 468341348 and run["event"] == "push"
+            and run["workflow_id"] == 468341348 and run["event"] == "workflow_dispatch"
             and run["head_branch"] == "main" and run["head_sha"] == head
             and run["status"] == "completed" and run["conclusion"] == "success")
     entries = fetch(f"actions/runs/{number}/artifacts?per_page=100")
