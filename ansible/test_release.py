@@ -7,7 +7,7 @@ from verify_release import REPO, digest, verify
 
 head = "a" * 40
 run = dict(repository=dict(full_name=REPO), id=8, workflow_id=468341348,
-           event="push", head_branch="main", head_sha=head, status="completed",
+           event="workflow_dispatch", head_branch="main", head_sha=head, status="completed",
            conclusion="success", run_attempt=1)
 data = io.BytesIO()
 with zipfile.ZipFile(data, "w") as z:
@@ -27,7 +27,11 @@ with TemporaryDirectory() as tmp:
     def check():
         return verify(head, 8, digest(path.read_bytes()), path, lambda url, *_: responses[url])
     assert check()["binary_bytes"] == 3
-    for obj, key, value in [(run, "event", "pull_request"), (run, "head_sha", "b"*40),
+    for obj, key, value in [(run, "event", "pull_request"), (run, "event", "push"),
+                            (run, "head_branch", "other"), (run, "head_sha", "b"*40),
+                            (run, "workflow_id", 470168649), (run, "id", 7),
+                            (run["repository"], "full_name", "other/repo"),
+                            (run, "status", "in_progress"), (run, "conclusion", "failure"),
                             (artifact, "digest", "sha256:" + "c"*64), (run, "run_attempt", 2),
                             (responses["commits/main"], "sha", "b"*40), (artifact, "expired", True)]:
         original = obj[key]
@@ -38,6 +42,26 @@ with TemporaryDirectory() as tmp:
         except ValueError:
             pass
         obj[key] = original
+    # A valid archive digest cannot make a synthetic PR checkout eligible.
+    with zipfile.ZipFile(io.BytesIO(blob)) as original:
+        provenance = original.read("provenance.txt")
+    for field in ("source", "checkout"):
+        altered = io.BytesIO()
+        with zipfile.ZipFile(altered, "w") as archive:
+            archive.writestr("shadow.cms", b"example")
+            archive.writestr("provenance.txt", provenance.replace(
+                f"{field}={head}".encode(), f"{field}={'b'*40}".encode()))
+        other = altered.getvalue()
+        responses["actions/artifacts/9/zip"] = other
+        artifact.update(size_in_bytes=len(other), digest="sha256:" + digest(other))
+        try:
+            check()
+            raise AssertionError(field)
+        except ValueError:
+            pass
+    responses["actions/artifacts/9/zip"] = blob
+    artifact.update(size_in_bytes=len(blob), digest="sha256:" + digest(blob))
+    assert check()["binary_bytes"] == 3
     path.write_bytes(b"substitution")
     try:
         check()

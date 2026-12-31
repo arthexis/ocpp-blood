@@ -14,7 +14,7 @@ rollback. Obtain the encrypted platform artifact from the exact
 approved private CI run. Verify provenance, run, tree and decrypted SHA-256
 out of band. Never extract a key from the node. Reject missing evidence.
 
-Review a private operator manifest with only shadow_run (successful current main push run ID), shadow_commit (full checkout
+Review a private operator manifest with only shadow_run (successful manual OCPP replay run ID on current main), shadow_commit (full checkout
 SHA), shadow_machine_sha (approved machine-id file SHA-256), previous_sha,
 candidate_sha (decrypted executable SHA-256) approval_signature (absolute detached signature path) and candidate_file (absolute
 controller path). No untrusted extra variables or task skipping. Use the
@@ -80,6 +80,18 @@ test_guard.py runs guard.yml with local synthetic systemctl responses and
 temporary paths. Check both modes and reject swapped modes and ABB PID drift.
 
 ## Release binding and uncertain state
+
+After integration, select **OCPP replay** (.github/workflows/p0.yml,
+workflow 468341348) manually on the main branch for the reviewed commit.
+Record the successful run ID and attempt. This builds evidence only.
+The verifier accepts workflow_dispatch only. A PR build can check out a
+synthetic merge commit. Neither PR evidence nor a historical push is eligible,
+even when the executable digest matches. Offline CLI is a different workflow.
+Both source and checkout in provenance.txt must equal the run head, the
+reviewed checkout and current main. If main has moved, review the new
+revision and obtain a fresh manual replay before preparing its manifest.
+The separate per-host approval, signature verification, operator custody
+and idle checks remain unchanged.
 
 The trusted controller needs authenticated read-only gh access. verify_release.py
 rejects a dirty checkout, stale main, PR build, wrong workflow, attempt,
