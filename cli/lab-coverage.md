@@ -1,17 +1,36 @@
-# CLI evidence after #32
+# CLI evidence after #42
 
-The [79-route lab matrix](lab-matrix-v1.json) overlays the [public inventory](matrix.json).
-Both have 24 partial read/catalog routes and four help routes.
-Public simulation/help-only counts are 2/49. Lab counts are 7/44.
+The [lab overlay](lab-matrix-v1.json) and [public inventory](matrix.json)
+each cover 79 routes. Both include 22 partial reads, two catalog entries
+and four functional help paths. Public simulation/help-only counts are
+2/49. The overlay counts 8/43.
 
-| Simulation only in the overlay | Differential evidence |
+| Additional lab simulations | Evidence |
 |---|---|
-| reserve | Four classic JSON comparisons, including private store reopen in #32 |
-| diagnose list, status, show | Empty and two pending local records, text and JSON, latest selection and order |
-| diagnose receipt | Classic receipt function with mocked Collector |
+| reserve | Synthetic, isolated reservation store |
+| diagnose list, status, show | 18 pinned classic comparisons with in-memory and SQLite projections |
+| diagnose receipt | Mocked Collector receipt, separate from local evidence |
+| rfid version | Synthetic list version replies only |
 
-Local input explicitly asserts pending status, no suggested filename, no
-files and no notifications. Reject incomplete or ambiguous manifests.
-No token selector, archive access, upload inspection or Collector fallback.
-Tests call the pinned classic main with redirected archive roots. Blood
-uses the injected lab reader. No public command registration changes.
+## Blood local diagnostics v1
+
+A lab-only producer creates a complete typed SQLite image for lab/SIM/s1.
+It starts unavailable. An explicit empty generation means no requests.
+Only creation times and requested, acknowledged or response_unconfirmed
+states enter the requests table. Equal timestamps are ambiguous and rejected.
+A higher sequence can resolve pending rows. It cannot drop live rows or
+rewrite resolved states. Retrying identical ordered rows preserves expiry.
+
+Each read checks the pinned image digest and opens a fresh query-only
+in-memory database. It validates schema version, scope, coverage, sequence,
+capture time, expiry and count. Up to 100 requests and 64 KiB per image.
+The next authorized access after 60 logical seconds drops the image and
+retains the sequence watermark. The harness owns the object capabilities
+and digest. This detects accidental image drift within the harness.
+No external authentication, durability, secure erasure or restart protection
+is claimed. No file import, production writer or public command is enabled.
+
+Run cli/test.py via Offline CLI. The pinned classic CLI uses temporary
+request files and redirected empty archive roots. Blood reads its own
+fixture image. No tokens, filenames, uploads, notifications or Collector
+records enter the projection. Acknowledgment alone cannot establish receipt.
