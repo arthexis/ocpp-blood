@@ -8,6 +8,7 @@ SCOPE = ("lab", "SIM", "s1")
 # Capabilities supplied by the harness, never parsed from argv or a document.
 READER, CONTROLLER, COLLECTOR, POLICY, OBSERVER, LOCAL = (object() for _ in range(6))
 SUBMISSION = object()
+LIST_VERSION = object()
 RID = "a" * 32
 UTC = timezone.utc
 
@@ -61,12 +62,22 @@ class ProjectionV1:
                 require(self.data.get(actor, (None, None))[1] == rows)
         elif actor is OBSERVER:
             require(len(rows) == 2 and all(type(v) is int and v >= 0 for v in rows))
+        elif actor is LIST_VERSION:
+            # Only a synthetic controller reply, independent of policy and transactions.
+            require(len(rows) == 2)
+            outcome, version = rows
+            require(type(outcome) is str)
+            if outcome == "version":
+                require(type(version) is int and -1 <= version <= 2147483647)
+            else:
+                require(outcome in ("missing", "invalid", "offline") and version is None)
         elif actor is LOCAL:
-            # Explicitly attest the complete pending-only local manifest.
+            # No filenames, request tokens, notifications or archive contents.
             for row in rows:
                 require(type(row) is tuple and len(row) == 5)
                 t, state, suggested, files, notifications = row
-                require(type(t) is int and 0 <= t <= at and state == "requested")
+                require(type(t) is int and 0 <= t <= at and type(state) is str)
+                require(state in ("requested", "acknowledged", "response_unconfirmed"))
                 require(suggested is None and files == () and notifications == ())
             require(len({r[0] for r in rows}) == len(rows))
         else:
@@ -93,6 +104,12 @@ def query(view, reader, argv):
     require(reader is READER)
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--cp", choices=["SIM"])
+    if argv[:2] == ["rfid", "version"]:
+        require(argv[2:] in ([], ["--cp", "SIM"]))
+        outcome, version = view.read(reader, LIST_VERSION)
+        if outcome == "version":
+            return f"RFID charger local list version: {version}\n\nRFID configuration:\n  unavailable: unavailable"
+        raise VersionFailure(outcome)
     if argv[:1] == ["reserve"]:
         parser.add_argument("number", nargs="?", type=int)
         parser.add_argument("--all", action="store_true")
@@ -139,9 +156,17 @@ def query(view, reader, argv):
                      for r in records) or "No local HTTPS diagnostic requests."
 
 
+class VersionFailure(Exception):
+    messages = {"offline": "offline", "invalid": "invalid control response",
+                "missing": "charger returned no local-list version"}
+
+
 def main(view, reader, argv):
     try:
         result = query(view, reader, argv)
+    except VersionFailure as error:
+        print("RFID version failed: " + error.messages[error.args[0]])
+        return 1
     except ValueError:
         return 2
     print(result if isinstance(result, str) else json.dumps(result))

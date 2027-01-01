@@ -267,3 +267,23 @@ database can roll back all three. The HMAC does not detect that rollback.
 Production needs an independent trusted high-water mark or equivalent.
 The native observer verifies each accepted start register in start_meter_checks
 and each stop in meter_checks. Neither counter compares classic stored energy.
+
+## Laboratory overlay after v17
+
+The public matrix remains 79 paths with 22 partial reads, two static catalog
+paths, two simulations, four functional help entries and 49 help-only paths.
+The separate lab-matrix-v1.json now counts 24/8/4/43. The six extra lab
+simulations include rfid version. None adds operational coverage.
+
+The harness issues no control commands. It compares the pinned classic CLI
+with its control transport replaced in memory against the isolated projection.
+Only synthetic SIM list versions (-1 through 2147483647), unavailable
+configuration and three fixed failure shapes are supported. Missing or expired
+evidence, other scopes and malformed snapshots fail closed. A version says
+nothing about entries, authorization cache, policy or access. No card IDs,
+labels or configuration payloads enter the snapshot.
+
+Local diagnose list/status/show now compare acknowledged and
+response_unconfirmed metadata as well as requested rows. Acknowledgment
+does not establish receipt. Files, names, tokens, notifications and Collector
+correlation are outside this local subset. Lab snapshots expire in 60 seconds.
